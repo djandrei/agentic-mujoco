@@ -7,10 +7,14 @@
 #include <imgui_internal.h>  // DockBuilder
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <string>
 #include <vector>
+
+#include "agentic/engine/Controllers.h"
+#include "agentic/engine/ModelInfo.h"
 
 namespace mcp {
 
@@ -67,7 +71,9 @@ void Panels::arrange(unsigned dock, float width, float height) {
   ImGui::DockBuilderDockWindow("Properties", details);
   ImGui::DockBuilderDockWindow("Activity", bottom);
   ImGui::DockBuilderDockWindow("Messages", center);
+  ImGui::DockBuilderDockWindow("Plots", right);
   ImGui::DockBuilderDockWindow("Changes", right);
+  ImGui::DockBuilderDockWindow("Values", details);
   ImGui::DockBuilderFinish(dock);
 }
 
@@ -95,9 +101,11 @@ std::array<float, 4> Panels::draw(float width, float height) {
   modelTree();
   source();
   properties();
+  values();
   activity();
   messages();
   changes();
+  plots();
 
   const ImGuiDockNode* middle = ImGui::DockBuilderGetCentralNode(dock);
   if (!middle) return {0, 0, width, height};
@@ -105,9 +113,20 @@ std::array<float, 4> Panels::draw(float width, float height) {
           middle->Size.y};
 }
 
+bool Panels::begin(const char* name) {
+  const bool visible = ImGui::Begin(name);
+  const ImGuiWindow* window = ImGui::GetCurrentWindow();
+  const ImRect tab = window->DC.DockTabItemRect;
+  if (window->DockIsActive) {
+    places_.set(std::string("tab:") + name,
+                {tab.Min.x, tab.Min.y, tab.GetWidth(), tab.GetHeight()});
+  }
+  if (visible) places_.panel(name);
+  return visible;
+}
+
 void Panels::files() {
-  if (ImGui::Begin("Files")) {
-    places_.panel("Files");
+  if (begin("Files")) {
     // the list is sorted, so each folder's files follow each other
     std::vector<std::string> open;  // the folders around the current file
     size_t closedAt = 0;            // depth of a folder that is folded; 0: none
@@ -153,8 +172,7 @@ void Panels::files() {
 }
 
 void Panels::source() {
-  if (ImGui::Begin("Source")) {
-    places_.panel("Source");
+  if (begin("Source")) {
     auto& source = model_.source();
     if (!source.path.empty()) grey(source.path);
     if (!source.problem.empty()) wrapped(kYellow, source.problem);
@@ -237,8 +255,7 @@ void Panels::body(const nlohmann::json& body) {
 }
 
 void Panels::modelTree() {
-  if (ImGui::Begin("Model") && model_.tree().is_object()) {
-    places_.panel("Model");
+  if (begin("Model") && model_.tree().is_object()) {
     const auto& bodies = model_.tree()["bodies"];
     children_.clear();
     for (size_t i = 0; i < bodies.size(); ++i) {
@@ -265,8 +282,7 @@ void Panels::modelTree() {
 }
 
 void Panels::properties() {
-  if (ImGui::Begin("Properties")) {
-    places_.panel("Properties");
+  if (begin("Properties")) {
     if (const auto& selection = model_.selection()) {
       text(selection->type + " " + selection->name);
       const std::string at = selection->properties.value("source", "");
@@ -297,9 +313,146 @@ void Panels::properties() {
   ImGui::End();
 }
 
+void Panels::playback(const std::array<float, 4>& place) {
+  const auto& playback = model_.playback();
+  if (!playback.run) return;
+  const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+  ImGui::SetNextWindowPos({origin.x + place[0], origin.y + place[1]});
+  ImGui::SetNextWindowSize({place[2], place[3]});
+  ImGui::Begin("Playback", nullptr,
+               ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings);
+  if (places_.button(playback.playing ? "Pause" : "Play")) model_.play(!playback.playing);
+  ImGui::SameLine();
+  ImGui::SetNextItemWidth(70);
+  static constexpr double kSpeeds[] = {0.1, 0.25, 0.5, 1, 2, 5};
+  char shown[16];
+  std::snprintf(shown, sizeof(shown), "%gx", playback.speed);
+  if (ImGui::BeginCombo("##speed", shown)) {
+    for (double speed : kSpeeds) {
+      std::snprintf(shown, sizeof(shown), "%gx", speed);
+      if (ImGui::Selectable(shown, speed == playback.speed)) model_.setSpeed(speed);
+      places_.item(std::string("speed:") + shown);
+    }
+    ImGui::EndCombo();
+  }
+  places_.item("speed");
+  ImGui::SameLine();
+  ImGui::Checkbox("Contacts", &model_.ownContacts);
+  places_.item("Contacts");
+  ImGui::SameLine();
+  ImGui::Checkbox("Forces", &model_.ownForces);
+  places_.item("Forces");
+  ImGui::SameLine();
+  ImGui::SetNextItemWidth(-1);
+  float time = static_cast<float>(playback.time);
+  const float end = static_cast<float>(playback.run->times.back());
+  if (ImGui::SliderFloat("##time", &time, 0, end, "%.2f s", ImGuiSliderFlags_NoInput)) {
+    model_.play(false);
+    model_.seek(time);
+  }
+  places_.item("time");
+  ImGui::End();
+}
+
+void Panels::plots() {
+  if (begin("Plots")) {
+    if (ImGui::BeginCombo("##kind", model_.plotKind().c_str())) {
+      for (const auto& kind : ViewerModel::plotKinds()) {
+        if (ImGui::Selectable(kind.c_str(), kind == model_.plotKind())) model_.choosePlot(kind);
+      }
+      ImGui::EndCombo();
+    }
+    const auto& plot = model_.plot();
+    const auto& playback = model_.playback();
+    if (!playback.run) {
+      grey("Shows the last run.");
+    } else if (plot.signals.empty()) {
+      grey("This model has none.");
+    }
+    for (size_t i = 0; i < plot.signals.size(); ++i) {
+      const auto& values = plot.values[i];
+      if (values.empty()) continue;
+      const auto [low, high] = std::minmax_element(values.begin(), values.end());
+      const double end = std::max(1e-9, playback.run->times.back());
+      const size_t now = std::min(values.size() - 1, model_.plotIndex());
+      char numbers[96];
+      std::snprintf(numbers, sizeof(numbers), "%.4g %s   (%.4g to %.4g)",
+                    static_cast<double>(values[now]), plot.signals[i].unit.c_str(),
+                    static_cast<double>(*low), static_cast<double>(*high));
+      text(plot.signals[i].name);
+      ImGui::SameLine();
+      grey(numbers);
+
+      constexpr float kHeight = 46;
+      const ImVec2 at = ImGui::GetCursorScreenPos();
+      const float width = std::max(20.0f, ImGui::GetContentRegionAvail().x);
+      ImGui::InvisibleButton(plot.signals[i].name.c_str(), {width, kHeight});
+      if (i == 0) places_.item("plot");
+      if (ImGui::IsItemActive()) {
+        model_.play(false);
+        model_.seek((ImGui::GetIO().MousePos.x - at.x) / width * end);
+      }
+      ImDrawList* canvas = ImGui::GetWindowDrawList();
+      canvas->AddRectFilled(at, {at.x + width, at.y + kHeight}, IM_COL32(30, 30, 36, 255));
+      const float range = std::max(*high - *low, 1e-9f);
+      std::vector<ImVec2> points(values.size());
+      for (size_t k = 0; k < values.size(); ++k) {
+        const double time = playback.run->times[plot.samples[k]];
+        points[k] = {at.x + width * static_cast<float>(time / end),
+                     at.y + 3 + (kHeight - 6) * (*high - values[k]) / range};
+      }
+      canvas->AddPolyline(points.data(), static_cast<int>(points.size()),
+                          IM_COL32(102, 178, 255, 255), ImDrawFlags_None, 1.5f);
+      const float cursor = at.x + width * static_cast<float>(playback.time / end);
+      canvas->AddLine({cursor, at.y}, {cursor, at.y + kHeight}, IM_COL32(255, 200, 90, 200));
+    }
+  }
+  ImGui::End();
+}
+
+void Panels::values() {
+  if (begin("Values") && model_.compiled()) {
+    const mjModel* m = model_.compiled()->model.get();
+    const mjData* d = model_.data();
+    const auto row = [](const std::string& name, const std::string& value) {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      text(name);
+      ImGui::TableNextColumn();
+      text(value);
+    };
+    const auto number = [](double value) {
+      char shown[32];
+      std::snprintf(shown, sizeof(shown), "%.4g", value);
+      return std::string(shown);
+    };
+    if (ImGui::BeginTable("table", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_Resizable)) {
+      for (int i = 0; i < m->nactuator; ++i) {
+        row("control " + engine::nameOf(m, mjOBJ_ACTUATOR, i),
+            number(d->ctrl[engine::controlOf(m, i)]) + "   force " +
+                number(d->actuator_force[engine::outputOf(m, i)]));
+      }
+      for (int i = 0; i < m->nsensor; ++i) {
+        std::string value;
+        for (int k = 0; k < std::min(m->sensor_dim[i], 4); ++k) {
+          value += (k ? "  " : "") + number(d->sensordata[m->sensor_adr[i] + k]);
+        }
+        row("sensor " + engine::nameOf(m, mjOBJ_SENSOR, i), value);
+      }
+      for (int i = 0; i < m->njnt; ++i) {
+        if (m->jnt_type[i] != mjJNT_HINGE && m->jnt_type[i] != mjJNT_SLIDE) continue;
+        row("joint " + engine::nameOf(m, mjOBJ_JOINT, i),
+            number(d->qpos[m->jnt_qposadr[i]]) + (m->jnt_type[i] == mjJNT_HINGE ? " rad" : " m"));
+      }
+      ImGui::EndTable();
+    }
+  }
+  ImGui::End();
+}
+
 void Panels::activity() {
-  if (ImGui::Begin("Activity")) {
-    places_.panel("Activity");
+  if (begin("Activity")) {
     for (const auto& call : model_.history().calls) {
       grey(call.time);
       ImGui::SameLine();
@@ -322,8 +475,7 @@ void Panels::activity() {
 
 void Panels::messages() {
   const auto& messages = model_.messages();
-  if (ImGui::Begin("Messages")) {
-    places_.panel("Messages");
+  if (begin("Messages")) {
     for (const auto& message : messages) {
       std::string line = message.file;
       if (message.line) line += ":" + std::to_string(message.line);
@@ -341,8 +493,7 @@ void Panels::messages() {
 
 void Panels::changes() {
   static constexpr size_t kMostLines = 12;
-  if (ImGui::Begin("Changes")) {
-    places_.panel("Changes");
+  if (begin("Changes")) {
     const auto lines = [](const ImVec4& color, const char* mark, const auto& list) {
       for (size_t i = 0; i < std::min(list.size(), kMostLines); ++i) colored(color, mark + list[i]);
       if (list.size() > kMostLines) {

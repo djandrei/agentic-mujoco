@@ -6,6 +6,7 @@
 #include <mujoco/mujoco.h>
 
 #include <deque>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -15,6 +16,8 @@
 #include <nlohmann/json.hpp>
 
 #include "agentic/engine/CompileEngine.h"
+#include "agentic/engine/Signals.h"
+#include "agentic/engine/SimEngine.h"
 #include "agentic/protocol/Registry.h"
 #include "agentic/session/EngineSession.h"
 #include "agentic/session/MessageLog.h"
@@ -37,6 +40,46 @@ class ViewerModel : public SessionObserver {
   void viewChanged(EngineSession& session) override;
   void filesChanged(EngineSession& session, const Change& change,
                     const FileChange* content) override;
+
+  void runAdvanced(EngineSession& session, const engine::Run& run, const mjData* data) override;
+  void runFinished(EngineSession& session) override;
+  // Called after runAdvanced() has taken over the state, to draw it.
+  void setTurn(std::function<void()> turn) { turn_ = std::move(turn); }
+
+  // The last run, replayed. Everything here is the person's own.
+  struct Playback {
+    std::shared_ptr<const engine::Run> run;  // null: the model stands still
+    double time = 0;
+    double speed = 1;
+    bool playing = false;
+    size_t sample = 0;  // the one on screen
+  };
+  const Playback& playback() const { return playback_; }
+  void play(bool playing);
+  void setSpeed(double speed) { playback_.speed = speed; }
+  void seek(double time);
+  // Lets this much real time pass, and works on the plots for a few
+  // milliseconds.
+  void advance(double seconds);
+  // Whether the next frame will differ without any event.
+  bool animating() const { return playback_.playing || plot_.next < plot_.samples.size(); }
+
+  // Signals over the whole run, read bit by bit so that the window stays quick.
+  struct Plot {
+    std::vector<engine::SignalReader> signals;
+    std::vector<size_t> samples;             // of the run, at most kPlotPoints
+    std::vector<std::vector<float>> values;  // one list for each signal
+    size_t next = 0;                         // how many samples are read
+  };
+  const Plot& plot() const { return plot_; }
+  // The point of the plots that belongs to the moment on screen.
+  size_t plotIndex() const;
+  static const std::vector<std::string>& plotKinds();
+  void choosePlot(const std::string& kind);
+  const std::string& plotKind() const { return plotKind_; }
+
+  // Shown on top of what the agent chose to show.
+  bool ownContacts = false, ownForces = false;
 
   // Around every tool call.
   void callStarted(const std::string& tool) { running_ = tool; }
@@ -112,6 +155,10 @@ class ViewerModel : public SessionObserver {
 
   History& historyOf(const EngineSession* session);
   void listFiles();
+  static constexpr size_t kPlotPoints = 1000;
+
+  void showSample(size_t sample);
+  void startPlot();
   void show(const std::shared_ptr<const engine::Compiled>& compiled);
 
   EngineSession* session_ = nullptr;
@@ -123,6 +170,12 @@ class ViewerModel : public SessionObserver {
   nlohmann::json tree_;
   std::optional<Selection> selection_;
   std::string running_;
+  std::function<void()> turn_;
+  Playback playback_;
+  Plot plot_;
+  engine::DataPtr plotData_;
+  std::string plotKind_ = plotKinds().front();
+  long liveTurns_ = 0;
   std::map<std::string, History> histories_;  // by project folder; "" before one is open
   std::deque<LogMessage> messages_;
   std::uint64_t lastMessage_ = 0;

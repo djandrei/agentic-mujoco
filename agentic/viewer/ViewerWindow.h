@@ -37,6 +37,8 @@ class ViewerWindow {
   void frame();
   // frame(), unless the last one was less than 16 ms ago; then false.
   bool frameIfDue();
+  // For long work: frame(), but not so often that drawing slows it down much.
+  void turn();
   // Waits for input or wake(), at most this long. Returns false when nothing came.
   bool wait(double seconds);
   // From any thread.
@@ -62,8 +64,9 @@ class ViewerWindow {
   GLFWwindow* window_ = nullptr;
   std::unique_ptr<SceneRenderer> renderer_;
   std::string serverText_;
-  std::string problem_;  // why the scene could not be drawn
-  double lastFrame_ = 0;
+  std::string problem_;      // why the scene could not be drawn
+  double lastFrame_ = 0;     // when it began
+  double frameSeconds_ = 0;  // how long it took
   long frames_ = 0;
   Placement shown_;  // the camera of the last frame
   Places places_;

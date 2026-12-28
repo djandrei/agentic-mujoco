@@ -94,6 +94,10 @@ bool ViewerWindow::frameIfDue() {
   return true;
 }
 
+void ViewerWindow::turn() {
+  if (glfwGetTime() - lastFrame_ > std::max(kFrameSeconds, 5 * frameSeconds_)) frame();
+}
+
 void ViewerWindow::frame() {
   glfwPollEvents();
   const CurrentContext current(window_);
@@ -102,6 +106,9 @@ void ViewerWindow::frame() {
   if (input_) input_();
   ImGui::NewFrame();
   places_.clear();
+  const double now = glfwGetTime();
+  // not more: the time in which nothing was drawn is no time of the replay
+  model_.advance(std::min(now - lastFrame_, 0.2));
   draw();
   ImGui::Render();
   ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
@@ -112,7 +119,8 @@ void ViewerWindow::frame() {
     screenshot_ = nullptr;
   }
   glfwSwapBuffers(window_);
-  lastFrame_ = glfwGetTime();
+  lastFrame_ = now;
+  frameSeconds_ = glfwGetTime() - now;
   ++frames_;
 }
 
@@ -120,7 +128,11 @@ void ViewerWindow::draw() {
   const ImGuiViewport* viewport = ImGui::GetMainViewport();
   const float bar = ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().WindowPadding.y;
   const float width = viewport->Size.x, height = std::max(1.0f, viewport->Size.y - bar);
-  const auto free = panels_.draw(width, height);
+  auto free = panels_.draw(width, height);
+  if (model_.playback().run) {
+    free[3] = std::max(1.0f, free[3] - bar);
+    panels_.playback({free[0], free[1] + free[3], free[2], bar});
+  }
 
   // the 3D view, in pixels from the bottom
   const float scale = ImGui::GetIO().DisplayFramebufferScale.x;

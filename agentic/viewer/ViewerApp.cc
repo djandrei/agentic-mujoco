@@ -3,6 +3,7 @@
 
 #include "agentic/viewer/ViewerApp.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <functional>
@@ -68,6 +69,7 @@ int runViewer(const Options& options) {
   installSignalHandlers();
   if (testHooksEnabled()) addViewerState(application.tools(), model, window);
 
+  model.setTurn([&window] { window.turn(); });
   application.sessions().setObserver(&model);
   application.sessions().setCurrentChanged(
       [&model](EngineSession* session) { model.follow(session); });
@@ -103,6 +105,7 @@ int runViewer(const Options& options) {
   constexpr int kFramesPerEvent = 4;
   int wanted = kFramesPerEvent;
   while (!CallContext::stopRequested() && !window.closed()) {
+    if (model.animating()) wanted = std::max(wanted, 1);
     if (window.wait(wanted ? 0.005 : 0.5)) wanted = kFramesPerEvent;
     while (queue.runOne(std::chrono::milliseconds(0))) window.frameIfDue();
     if (wanted && window.frameIfDue()) --wanted;

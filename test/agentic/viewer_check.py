@@ -12,6 +12,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 from mcp_client import HttpServer
 from xvfb import virtual_display
@@ -134,6 +135,57 @@ def check_choosing(viewer):
     assert client.call("changes_get") == changes
 
 
+def check_runs(viewer):
+    """A run is shown while it computes, then replayed; the agent notices nothing."""
+    client = viewer.client
+    client.call("sim_run", durationS=4, start={"joints": {"hinge": 1}})
+    first = viewer.state()["playback"]
+    assert first["playing"] and round(first["endS"], 6) == 4, first
+    time.sleep(0.5)
+    second = viewer.state()["playback"]
+    assert 0.4 < second["timeS"] - first["timeS"] < 1.5, (first, second)
+
+    last, before = client.call("sim_state"), picture(client)
+    x, y, width, height = viewer.state()["places"]["time"]
+    row = y + height / 2
+    state = viewer.drag([x + width / 4, row], [x + width / 2, row])
+    playback = state["playback"]
+    assert not playback["playing"] and 1.8 < playback["timeS"] < 2.2, playback
+    assert abs(playback["shownTimeS"] - playback["timeS"]) < 0.02, playback
+    assert viewer.click("Contacts") and viewer.click("Forces")
+    assert client.call("sim_state") == last and picture(client) == before
+    for _ in range(100):
+        state = viewer.state()
+        if state["plot"][0]["points"] == 401:  # all are read
+            break
+    else:
+        raise AssertionError("the plot is never finished")
+    assert state["plot"][0]["signal"] == "joint:hinge.position", state["plot"]
+    viewer.click("tab:Values")
+    viewer.click("tab:Plots")
+    x, y, width, height = viewer.state()["places"]["plot"]
+    state = viewer.drag([x + width / 8, y + 9], [x + width / 4, y + 9])
+    assert 0.8 < state["playback"]["timeS"] < 1.2, state["playback"]
+    # the view, the values and the plot all show the same moment as the agent's sim_state
+    moment = client.call("sim_state", timeS=state["playback"]["timeS"])
+    angle = moment["joints"]["hinge"]["angleRad"]
+    assert abs(state["qpos"][0] - angle) < 1e-5, (state["qpos"], angle)
+    assert abs(state["plot"][0]["now"] - angle) < 1e-5, (state["plot"], angle)
+    viewer.save_screenshot("viewer-run.png")
+    viewer.click("Play")
+    assert viewer.state()["playback"]["playing"]
+
+    # a long run gives the window its turns, and can be cancelled
+    turns, started = viewer.state()["liveTurns"], time.time()
+    client.cancel_after(1.5, "sim_run", durationS=30000)
+    assert time.time() - started < 4
+    turns = viewer.state()["liveTurns"] - turns
+    assert turns > 5, turns
+    client.call("file_write", path="main.xml", content=MODEL)
+    client.call("model_check")
+    assert viewer.state()["playback"] is None, "a new model ends the replay"
+
+
 with virtual_display() as env:
     env["AGENTIC_TEST_HOOKS"] = "1"
     with tempfile.TemporaryDirectory() as project:
@@ -152,6 +204,7 @@ with virtual_display() as env:
         check_view(viewer)
         check_following(viewer)
         check_choosing(viewer)
+        check_runs(viewer)
         code, seconds = viewer.server.stop()
         assert code == 0 and seconds < 5, (code, seconds, viewer.server.stderr())
         print("ok view")

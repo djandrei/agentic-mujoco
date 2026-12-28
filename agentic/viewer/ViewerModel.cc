@@ -4,6 +4,8 @@
 #include "agentic/viewer/ViewerModel.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cmath>
 #include <ctime>
 #include <filesystem>
 #include <memory>
@@ -60,6 +62,8 @@ void ViewerModel::follow(EngineSession* session) {
   source_ = Source();
   tree_ = nullptr;
   selection_.reset();
+  playback_ = Playback{nullptr, 0, playback_.speed, false, 0};
+  plot_ = Plot();
   listFiles();
   if (!session) return;
   // Compiled here and not by the session, which must not notice the viewer.
@@ -77,6 +81,8 @@ void ViewerModel::follow(EngineSession* session) {
 void ViewerModel::show(const std::shared_ptr<const engine::Compiled>& compiled) {
   // what does not compile leaves the last picture
   if (compiled == compiled_ || !compiled->ok()) return;
+  playback_ = Playback{nullptr, 0, playback_.speed, false, 0};
+  plot_ = Plot();
   auto data = engine::makeData(compiled->model.get());
   engine::setPose(compiled->model.get(), data.get(), nullptr);
   compiled_ = compiled;
@@ -149,6 +155,114 @@ void ViewerModel::viewChanged(EngineSession& session) {
   if (&session == session_) ownCamera_.reset();
 }
 
+void ViewerModel::runAdvanced(EngineSession& session, const engine::Run& run, const mjData* data) {
+  if (&session != session_ || run.compiled != compiled_) return;
+  playback_.run.reset();
+  playback_.playing = false;
+  plot_ = Plot();
+  mjData* mine = data_.get();
+  engine::guarded("showing the run", [&] { mjv_copyData(mine, run.model(), data); });
+  ++liveTurns_;
+  if (turn_) turn_();
+}
+
+void ViewerModel::runFinished(EngineSession& session) {
+  if (&session != session_) return;
+  const auto& run = session.run();
+  show(run->compiled);
+  playback_ = Playback{run, 0, playback_.speed, true, 0};
+  showSample(0);
+  startPlot();
+}
+
+void ViewerModel::showSample(size_t sample) {
+  playback_.run->restore(data_.get(), sample);
+  playback_.sample = sample;
+}
+
+void ViewerModel::play(bool playing) {
+  if (!playback_.run) return;
+  if (playing && playback_.time >= playback_.run->times.back()) seek(0);
+  playback_.playing = playing;
+}
+
+void ViewerModel::seek(double time) {
+  if (!playback_.run) return;
+  playback_.time = std::clamp(time, 0.0, playback_.run->times.back());
+  const size_t sample = playback_.run->nearest(playback_.time);
+  if (sample != playback_.sample) showSample(sample);
+}
+
+void ViewerModel::advance(double seconds) {
+  if (playback_.playing) {
+    seek(playback_.time + seconds * playback_.speed);
+    if (playback_.time >= playback_.run->times.back()) playback_.playing = false;
+  }
+  const auto start = std::chrono::steady_clock::now();
+  while (plot_.next < plot_.samples.size() &&
+         std::chrono::steady_clock::now() - start < std::chrono::milliseconds(4)) {
+    const engine::Run& run = *playback_.run;
+    run.restore(plotData_.get(), plot_.samples[plot_.next++]);
+    for (size_t i = 0; i < plot_.signals.size(); ++i) {
+      plot_.values[i].push_back(
+          static_cast<float>(plot_.signals[i].read(run.model(), plotData_.get())));
+    }
+  }
+}
+
+const std::vector<std::string>& ViewerModel::plotKinds() {
+  static const std::vector<std::string> kKinds{"Joint positions", "Joint speeds", "Actuator forces",
+                                               "Sensors", "Energy"};
+  return kKinds;
+}
+
+size_t ViewerModel::plotIndex() const {
+  const auto at = std::lower_bound(plot_.samples.begin(), plot_.samples.end(), playback_.sample);
+  return static_cast<size_t>(at - plot_.samples.begin());
+}
+
+void ViewerModel::choosePlot(const std::string& kind) {
+  if (kind == plotKind_) return;
+  plotKind_ = kind;
+  startPlot();
+}
+
+void ViewerModel::startPlot() {
+  constexpr size_t kMostSignals = 12;
+  plot_ = Plot();
+  if (!playback_.run) return;
+  const engine::Run& run = *playback_.run;
+  const mjModel* m = run.model();
+  nlohmann::json names = nlohmann::json::array();
+  if (plotKind_ == "Energy") {
+    names = {"energy.total", "energy.kinetic", "energy.potential"};
+  } else if (plotKind_ == "Actuator forces") {
+    for (int i = 0; i < m->nactuator; ++i) {
+      names.push_back("actuator:" + engine::nameOf(m, mjOBJ_ACTUATOR, i) + ".force");
+    }
+  } else if (plotKind_ == "Sensors") {
+    for (int i = 0; i < m->nsensor; ++i) {
+      names.push_back("sensor:" + engine::nameOf(m, mjOBJ_SENSOR, i));
+    }
+  } else {
+    const std::string field = plotKind_ == "Joint speeds" ? ".velocity" : ".position";
+    for (int i = 0; i < m->njnt; ++i) {
+      if (m->jnt_type[i] == mjJNT_HINGE || m->jnt_type[i] == mjJNT_SLIDE) {
+        names.push_back("joint:" + engine::nameOf(m, mjOBJ_JOINT, i) + field);
+      }
+    }
+  }
+  if (names.empty()) return;
+  plot_.signals = engine::parseSignals(m, names);
+  if (plot_.signals.size() > kMostSignals) plot_.signals.resize(kMostSignals);
+  plot_.values.resize(plot_.signals.size());
+  const size_t count = run.samples(), points = std::min(count, kPlotPoints);
+  for (size_t i = 0; i < points; ++i) {
+    plot_.samples.push_back(points < 2 ? 0 : i * (count - 1) / (points - 1));
+  }
+  plotData_ = engine::makeData(m);
+}
+
 ViewerModel::History& ViewerModel::historyOf(const EngineSession* session) {
   return histories_[session ? session->project().root().string() : ""];
 }
@@ -210,7 +324,12 @@ std::optional<std::string> ViewerModel::refusal(const std::string& tool) const {
          "they resume.";
 }
 
-View ViewerModel::view() const { return session_ ? session_->view() : View(); }
+View ViewerModel::view() const {
+  View view = session_ ? session_->view() : View();
+  view.options.contacts |= ownContacts;
+  view.options.contactForces |= ownForces;
+  return view;
+}
 
 nlohmann::json ViewerModel::toJson() {
   nlohmann::json j{{"project", session_ ? nlohmann::json(session_->project().id()) : nullptr},
@@ -236,6 +355,22 @@ nlohmann::json ViewerModel::toJson() {
                       {"properties", selection_->properties}};
   }
   j["paused"] = paused;
+  j["liveTurns"] = liveTurns_;
+  if (data_) j["qpos"] = engine::numbers(data_->qpos, compiled_->model->nq);
+  j["playback"] = nullptr;
+  if (playback_.run) {
+    j["playback"] = {
+        {"timeS", playback_.time},      {"sampleTimeS", playback_.run->times[playback_.sample]},
+        {"shownTimeS", data_->time},    {"endS", playback_.run->times.back()},
+        {"playing", playback_.playing}, {"speed", playback_.speed}};
+  }
+  j["plot"] = nlohmann::json::array();
+  for (size_t i = 0; i < plot_.signals.size(); ++i) {
+    j["plot"].push_back(
+        {{"signal", plot_.signals[i].name},
+         {"points", plot_.values[i].size()},
+         {"now", plotIndex() < plot_.values[i].size() ? plot_.values[i][plotIndex()] : 0}});
+  }
   j["calls"] = nlohmann::json::array();
   for (const Call& call : history().calls) {
     j["calls"].push_back(
