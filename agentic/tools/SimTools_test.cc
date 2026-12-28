@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "agentic/engine/Signals.h"
 #include "agentic/testing/ToolFixture.h"
 #include "agentic/view/CaptureEngine.h"
 
@@ -50,6 +51,43 @@ TEST_F(SimToolsTest, PendulumPeriod) {
   // the sphere's own inertia is part of the theory
   const double theory = 2 * mjPI * std::sqrt((length * length + 0.4 * 1e-4) / (kGravity * length));
   EXPECT_NEAR(period, theory, 0.005 * theory);
+
+  // sim_data measures the same
+  const json crossings =
+      call("sim_data",
+           {{"crossings", 0}, {"signals", {"joint:hinge.position"}}})["signals"][0]["crossings"];
+  EXPECT_NEAR(crossings["periodS"].get<double>(), theory, 0.001 * theory);
+  // released from the positive side, it first falls through zero after a quarter
+  EXPECT_NEAR(crossings["fallingS"][0].get<double>(), theory / 4, 0.001 * theory);
+  EXPECT_NEAR(crossings["risingS"][0].get<double>(), 3 * theory / 4, 0.001 * theory);
+  EXPECT_EQ(crossings["fallingCount"], 7);  // in 10 s, with a period of 1.42 s
+  EXPECT_EQ(crossings["risingCount"], 7);
+}
+
+TEST(CrossingsTest, TouchesPlateausAndLimits) {
+  const auto of = [](const std::vector<double>& values, size_t most = 50) {
+    engine::SignalTable table;
+    for (size_t i = 0; i < values.size(); ++i) table.times.push_back(static_cast<double>(i));
+    table.values.push_back(values);
+    return engine::crossings(table, 0, 1, most);
+  };
+  // up through 1 at a quarter of the step, down at half
+  json found = of({0, 4, -2});
+  EXPECT_EQ(found["risingS"], json::array({0.25}));
+  EXPECT_EQ(found["fallingS"], json::array({1.5}));
+  EXPECT_FALSE(found.contains("periodS"));
+  // the start on the value, and touching it without passing, do not count
+  found = of({1, 2, 1, 2, 3});
+  EXPECT_EQ(found["risingCount"], 0);
+  EXPECT_EQ(found["fallingCount"], 0);
+  // staying on the value counts once, from when it got there
+  found = of({0, 1, 1, 2});
+  EXPECT_EQ(found["risingS"], json::array({1}));
+  // all are counted and used for the period, but not all listed
+  found = of({0, 2, 0, 2, 0, 2, 0}, 1);
+  EXPECT_EQ(found["risingCount"], 3);
+  EXPECT_EQ(found["risingS"].size(), 1u);
+  EXPECT_EQ(found["periodS"], 2);
 }
 
 TEST_F(SimToolsTest, BlockOnASlope) {

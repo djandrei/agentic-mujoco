@@ -42,6 +42,9 @@ SignalTable readSignals(const Run& run, const std::vector<SignalReader>& signals
                         double to);
 // Lowest, highest, mean and last value.
 json statistics(const SignalReader& signal, const SignalTable& table, size_t index);
+// When the signal passes through `value`, by linear interpolation: the first
+// `most` times in each direction, how many there are, and the mean period.
+json crossings(const SignalTable& table, size_t index, double value, size_t most);
 
 json signalsSchema(const std::string& description);
 

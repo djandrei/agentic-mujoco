@@ -148,6 +148,12 @@ ToolResult simData(EngineSession& session, const json& a) {
   for (size_t i = 0; i < signals.size(); ++i) {
     list.push_back(engine::statistics(signals[i], table, i));
   }
+  if (a.contains("crossings")) {
+    for (size_t i = 0; i < signals.size(); ++i) {
+      list[i]["crossings"] =
+          engine::crossings(table, i, a["crossings"].get<double>(), a.value("maxRows", 50));
+    }
+  }
   json reply{{"signals", list}, {"samples", table.times.size()}};
   if (a.contains("csvPath")) {
     const FileChange change =
@@ -457,12 +463,19 @@ void registerSimTools(ToolRegistry& tools, SessionManager& sessions) {
   tools.add(ToolDef{
       "sim_data",
       "Read signals over the last run: their range and mean, and either some evenly spaced values "
-      "or a CSV file in the project with every sample.",
+      "or a CSV file in the project with every sample. With `crossings`, also when they pass a "
+      "value "
+      "and the period.",
       args::object({{"project", args::project()},
                     {"signals", engine::signalsSchema("Default: the joint positions.")},
                     {"fromS", from},
                     {"toS", to},
                     {"maxRows", args::integer("Values to return (default 50).", 1, 1000)},
+                    {"crossings",
+                     args::number("Also give the times at which each signal rises and falls "
+                                  "through this value, interpolated, and the mean time between two "
+                                  "in the same direction, periodS. For an oscillation use its "
+                                  "middle. Lists at most maxRows times in each direction.")},
                     {"csvPath", args::text("Write every sample to this file instead.")},
                     {"replace", args::flag("Overwrite the file if it exists.")}}),
       [&sessions](const json& a) { return simData(sessions.resolve(a), a); },

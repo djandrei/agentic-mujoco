@@ -300,10 +300,11 @@ Show the state at one time of the last run: joint positions and speeds, contacts
 
 ## sim_data
 
-Read signals over the last run: their range and mean, and either some evenly spaced values or a CSV file in the project with every sample.
+Read signals over the last run: their range and mean, and either some evenly spaced values or a CSV file in the project with every sample. With `crossings`, also when they pass a value and the period.
 
 *changes state*
 
+- `crossings` (number): Also give the times at which each signal rises and falls through this value, interpolated, and the mean time between two in the same direction, periodS. For an oscillation use its middle. Lists at most maxRows times in each direction.
 - `csvPath` (string): Write every sample to this file instead.
 - `fromS` (number): Start of the part to read (default 0).
 - `maxRows` (integer): Values to return (default 50).

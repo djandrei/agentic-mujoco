@@ -277,6 +277,47 @@ json statistics(const SignalReader& signal, const SignalTable& table, size_t ind
   return j;
 }
 
+json crossings(const SignalTable& table, size_t index, double value, size_t most) {
+  const auto& values = table.values[index];
+  std::vector<double> rising, falling;
+  double before = 0;     // the last difference that was not zero
+  double reached = NAN;  // when the signal got to the value, while it stays there
+  for (size_t i = 0; i < values.size(); ++i) {
+    const double now = values[i] - value;
+    if (now == 0) {
+      if (std::isnan(reached)) reached = table.times[i];
+      continue;
+    }
+    if (before * now < 0) {
+      const double at = !std::isnan(reached)
+                            ? reached
+                            : table.times[i - 1] +
+                                  (table.times[i] - table.times[i - 1]) * before / (before - now);
+      (now > 0 ? rising : falling).push_back(at);
+    }
+    before = now;
+    reached = NAN;
+  }
+
+  json j{{"value", number(value)}};
+  double span = 0;
+  size_t periods = 0;
+  const auto add = [&](const std::string& name, const std::vector<double>& times) {
+    j[name + "Count"] = times.size();
+    j[name + "S"] = json::array();
+    for (size_t i = 0; i < std::min(most, times.size()); ++i) {
+      j[name + "S"].push_back(number(times[i]));
+    }
+    if (times.size() < 2) return;
+    span += times.back() - times.front();
+    periods += times.size() - 1;
+  };
+  add("rising", rising);
+  add("falling", falling);
+  if (periods) j["periodS"] = number(span / static_cast<double>(periods));
+  return j;
+}
+
 json signalsSchema(const std::string& description) {
   return args::list(
       args::text(""),
