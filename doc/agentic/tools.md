@@ -260,14 +260,16 @@ Set what the pictures that follow show: joint axes, centres of mass, contacts, l
 
 Take a picture of a model in a given pose. `camera` and `options` apply to this picture only. Use numbers from geometry_info to confirm what a picture seems to show.
 
-*reads*
+*may replace files*
 
 - `camera` (object): As for camera_set.
 - `file` (string): Model file. Default: the project's main model.
 - `height` (integer): Pixels (default 480).
 - `options` (object): As for view_options.
+- `path` (string): Also save the picture to this .png file in the project.
 - `pose` (object): Pose to draw. Default: the initial pose.
 - `project` (string): Project folder. Default: the current project, which is the one used last.
+- `replace` (boolean): Overwrite the file if it exists.
 - `width` (integer): Pixels (default 640).
 
 ## sim_run
@@ -317,11 +319,13 @@ Read signals over the last run: their range and mean, and either some evenly spa
 
 Plot signals over the last run as a picture, with one plot for each unit.
 
-*reads*
+*may replace files*
 
 - `fromS` (number): Start of the part to read (default 0).
 - `height` (integer): Pixels. Default: by the number of plots.
+- `path` (string): Also save the picture to this .png file in the project.
 - `project` (string): Project folder. Default: the current project, which is the one used last.
+- `replace` (boolean): Overwrite the file if it exists.
 - `signals` (array): Default: the joint positions. Names: joint:NAME.position|velocity|acceleration|force, actuator:NAME.force|control|velocity|power, sensor:NAME or sensor:NAME[i], body:NAME.x|y|z|speed|tilt|contactForce, site:NAME.x|y|z, tendon:NAME.length|velocity, equality:NAME.error, energy.total|kinetic|potential, contacts.count|maxForce.
 - `toS` (number): End of the part to read. Default: the end of the run.
 - `width` (integer): Pixels (default 800).
@@ -330,7 +334,7 @@ Plot signals over the last run as a picture, with one plot for each unit.
 
 Show several moments of the last run in one picture, all from the same camera.
 
-*reads*
+*may replace files*
 
 - `camera` (object): As for camera_set.
 - `columns` (integer): Pictures in a row.
@@ -338,7 +342,9 @@ Show several moments of the last run in one picture, all from the same camera.
 - `fromS` (number): Start of the part to read (default 0).
 - `height` (integer): Pixels of each picture (default 300).
 - `options` (object): As for view_options.
+- `path` (string): Also save the picture to this .png file in the project.
 - `project` (string): Project folder. Default: the current project, which is the one used last.
+- `replace` (boolean): Overwrite the file if it exists.
 - `timesS` (array): The moments.
 - `toS` (number): End of the part to read. Default: the end of the run.
 - `width` (integer): Pixels of each picture (default 400).

@@ -2,12 +2,14 @@
 // SPDX-License-Identifier: Apache-2.0
 
 #include <cmath>
+#include <filesystem>
 #include <sstream>
 #include <string>
 #include <vector>
 
 #include "agentic/engine/Signals.h"
 #include "agentic/testing/ToolFixture.h"
+#include "agentic/view/Base64.h"
 #include "agentic/view/CaptureEngine.h"
 
 namespace mcp {
@@ -347,6 +349,35 @@ TEST_F(SimToolsTest, PicturesOfARun) {
   const json start = call("geometry_info", {{"pose", {{"runTimeS", 0}}}, {"body", "pole"}});
   const json end = call("geometry_info", {{"pose", {{"runTimeS", 1}}}, {"body", "pole"}});
   EXPECT_NE(start["comM"], end["comM"]);
+}
+
+TEST_F(SimToolsTest, PicturesCanBeSaved) {
+  if (!CaptureEngine::problem().empty()) GTEST_SKIP() << CaptureEngine::problem();
+  write("main.xml", kCartPole);
+  call("sim_run", {{"durationS", 0.5}});
+  for (const std::string tool : {"view_capture", "view_sequence", "sim_plot"}) {
+    const std::string path = "pictures/" + tool + ".png";
+    const auto before = call("changes_get")["lastSeq"];
+    const json shown = result(tool, {{"path", path}, {"width", 300}, {"height", 200}});
+    ASSERT_FALSE(shown["isError"].get<bool>()) << shown.dump();
+    EXPECT_EQ(shown["structuredContent"]["path"], path);
+    // the file is the picture that the agent sees
+    const std::string saved = session().files().read(path).content;
+    EXPECT_TRUE(saved.starts_with("\x89PNG"));
+    EXPECT_EQ(shown["content"][0]["data"], base64Encode(saved));
+    EXPECT_EQ(call("changes_get", {{"since", before}})["changes"][0]["path"], path);
+    // without a path, nothing is written
+    EXPECT_FALSE(call(tool).contains("path"));
+
+    EXPECT_THAT(failure(tool, {{"path", path}}), HasSubstr("replace: true"));
+    EXPECT_EQ(session().files().read(path).content, saved);
+    EXPECT_EQ(call(tool, {{"path", path}, {"replace", true}})["path"], path);
+    EXPECT_NE(session().files().read(path).content, saved);  // it has another size
+
+    EXPECT_THAT(failure(tool, {{"path", "main.xml"}, {"replace", true}}), HasSubstr(".png"));
+    EXPECT_THAT(failure(tool, {{"path", "../outside.png"}}), HasSubstr("outside"));
+    EXPECT_FALSE(std::filesystem::exists(folder.path.parent_path() / "outside.png"));
+  }
 }
 
 }  // namespace

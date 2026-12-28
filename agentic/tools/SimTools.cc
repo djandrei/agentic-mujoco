@@ -18,7 +18,6 @@
 #include "agentic/engine/Signals.h"
 #include "agentic/tools/Saving.h"
 #include "agentic/tools/ToolArgs.h"
-#include "agentic/view/Base64.h"
 #include "agentic/view/CaptureEngine.h"
 
 namespace mcp {
@@ -42,12 +41,6 @@ json startSchema() {
   schema["properties"]["velocities"] = velocitySchema();
   schema["properties"]["last"] = args::flag("Continue from the end of the last run.");
   return schema;
-}
-
-ToolResult withPicture(ToolResult result, const Image& image) {
-  result.content.insert(result.content.begin(),
-                        imageContent(base64Encode(image.png()), "image/png"));
-  return result;
 }
 
 // Says so when the files have changed since the run.
@@ -266,7 +259,7 @@ ToolResult simPlot(EngineSession& session, const json& a) {
   }
   json reply{{"signals", list}};
   noteStale(session, *run, &reply);
-  return withPicture(ToolResult::data(reply), image);
+  return pictureResult(session, a, reply, image);
 }
 
 ToolResult viewSequence(EngineSession& session, const json& a) {
@@ -323,7 +316,7 @@ ToolResult viewSequence(EngineSession& session, const json& a) {
   }
   json reply{{"timesS", times}, {"columns", columns}, {"camera", view.camera.toJson()}};
   noteStale(session, *run, &reply);
-  return withPicture(ToolResult::data(reply), sheet);
+  return pictureResult(session, a, reply, sheet);
 }
 
 ToolResult controllerCheck(EngineSession& session, const json& a) {
@@ -483,18 +476,20 @@ void registerSimTools(ToolRegistry& tools, SessionManager& sessions) {
 
   tools.add(ToolDef{
       "sim_plot", "Plot signals over the last run as a picture, with one plot for each unit.",
-      args::object({{"project", args::project()},
-                    {"signals", engine::signalsSchema("Default: the joint positions.")},
-                    {"fromS", from},
-                    {"toS", to},
-                    {"width", size("Pixels (default 800).")},
-                    {"height", size("Pixels. Default: by the number of plots.")}}),
-      [&sessions](const json& a) { return simPlot(sessions.resolve(a), a); }, hints::kReads});
+      args::object(
+          withPicturePath({{"project", args::project()},
+                           {"signals", engine::signalsSchema("Default: the joint positions.")},
+                           {"fromS", from},
+                           {"toS", to},
+                           {"width", size("Pixels (default 800).")},
+                           {"height", size("Pixels. Default: by the number of plots.")}})),
+      [&sessions](const json& a) { return simPlot(sessions.resolve(a), a); },
+      hints::kReplacesFiles});
 
   tools.add(ToolDef{
       "view_sequence",
       "Show several moments of the last run in one picture, all from the same camera.",
-      args::object(
+      args::object(withPicturePath(
           {{"project", args::project()},
            {"timesS", args::list(json{{"type", "number"}, {"minimum", 0}}, "The moments.", 1, 25)},
            {"count", args::integer("Or this many, evenly spaced (default 6).", 1, 25)},
@@ -505,8 +500,9 @@ void registerSimTools(ToolRegistry& tools, SessionManager& sessions) {
            {"height", size("Pixels of each picture (default 300).")},
            {"camera", args::describe(args::object(Camera::properties()), "As for camera_set.")},
            {"options",
-            args::describe(args::object(ViewOptions::properties()), "As for view_options.")}}),
-      [&sessions](const json& a) { return viewSequence(sessions.resolve(a), a); }, hints::kReads});
+            args::describe(args::object(ViewOptions::properties()), "As for view_options.")}})),
+      [&sessions](const json& a) { return viewSequence(sessions.resolve(a), a); },
+      hints::kReplacesFiles});
 
   tools.add(ToolDef{
       "controller_check",

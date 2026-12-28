@@ -5,9 +5,9 @@
 
 #include <string>
 
+#include "agentic/tools/Saving.h"
 #include "agentic/tools/SimTools.h"
 #include "agentic/tools/ToolArgs.h"
-#include "agentic/view/Base64.h"
 #include "agentic/view/CaptureEngine.h"
 
 namespace mcp {
@@ -27,13 +27,11 @@ ToolResult viewCapture(EngineSession& session, const json& a) {
   const int width = a.value("width", 640), height = a.value("height", 480);
   const Image image =
       CaptureEngine::instance().draw(moment.compiled, moment.data.get(), view, width, height);
-  ToolResult result = ToolResult::data(json{{"file", moment.compiled->file},
-                                            {"width", width},
-                                            {"height", height},
-                                            {"camera", view.camera.toJson()}});
-  const std::string png = image.png();
-  result.content.insert(result.content.begin(), imageContent(base64Encode(png), "image/png"));
-  return result;
+  const json reply{{"file", moment.compiled->file},
+                   {"width", width},
+                   {"height", height},
+                   {"camera", view.camera.toJson()}};
+  return pictureResult(session, a, reply, image);
 }
 
 }  // namespace
@@ -83,7 +81,7 @@ void registerViewTools(ToolRegistry& tools, SessionManager& sessions) {
       "view_capture",
       "Take a picture of a model in a given pose. `camera` and `options` apply to this picture "
       "only. Use numbers from geometry_info to confirm what a picture seems to show.",
-      args::object(
+      args::object(withPicturePath(
           {{"project", args::project()},
            {"file", args::text("Model file. Default: the project's main model.")},
            {"pose", momentSchema("Pose to draw. Default: the initial pose.")},
@@ -91,8 +89,9 @@ void registerViewTools(ToolRegistry& tools, SessionManager& sessions) {
            {"height", size("Pixels (default 480).")},
            {"camera", args::describe(args::object(Camera::properties()), "As for camera_set.")},
            {"options",
-            args::describe(args::object(ViewOptions::properties()), "As for view_options.")}}),
-      [&sessions](const json& a) { return viewCapture(sessions.resolve(a), a); }, hints::kReads});
+            args::describe(args::object(ViewOptions::properties()), "As for view_options.")}})),
+      [&sessions](const json& a) { return viewCapture(sessions.resolve(a), a); },
+      hints::kReplacesFiles});
 }
 
 }  // namespace mcp
