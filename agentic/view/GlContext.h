@@ -20,6 +20,9 @@ class GlContext {
   GlContext& operator=(const GlContext&) = delete;
 
   void makeCurrent();
+  // Leaves the thread without a context. With Mesa a thread cannot have an EGL
+  // context and one of the window system at once.
+  void release();
   // Such as "llvmpipe (LLVM 20.1, 256 bits)".
   const std::string& renderer() const { return renderer_; }
   // Whether pictures are drawn by the processor.

@@ -18,6 +18,10 @@ namespace mcp {
 // window can only be used from the main one.
 class MainThreadQueue {
  public:
+  // `wake` is called on the transport's thread for each new task, for a main
+  // thread that waits for something else than this queue.
+  explicit MainThreadQueue(std::function<void()> wake = nullptr) : wake_(std::move(wake)) {}
+
   // Returns without running `fn` once shutdown() was called.
   void execute(const std::function<void()>& fn) {
     std::promise<void> done;
@@ -28,6 +32,7 @@ class MainThreadQueue {
       tasks_.emplace_back(&fn, &done);
     }
     ready_.notify_one();
+    if (wake_) wake_();
     future.wait();
   }
 
@@ -57,6 +62,7 @@ class MainThreadQueue {
   std::condition_variable ready_;
   std::deque<std::pair<const std::function<void()>*, std::promise<void>*>> tasks_;
   bool stopped_ = false;
+  std::function<void()> wake_;
 };
 
 }  // namespace mcp

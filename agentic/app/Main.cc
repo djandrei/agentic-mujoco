@@ -9,6 +9,7 @@
 #include "agentic/BuildInfo.h"
 #include "agentic/app/Headless.h"
 #include "agentic/app/Options.h"
+#include "agentic/viewer/ViewerApp.h"
 
 int main(int argc, char** argv) {
   try {
@@ -21,6 +22,10 @@ int main(int argc, char** argv) {
       std::cout << mcp::serverName() << " " << mcp::serverVersion() << " (" << mcp::serverCommit()
                 << "), MuJoCo " << mcp::mujocoVersion() << "\n";
       return 0;
+    }
+    if (!options.wantsHeadless() && mcp::hasDisplay()) return mcp::runViewer(options);
+    if (!options.wantsHeadless()) {
+      std::cerr << "agentic-mujoco: there is no display, so this runs without a window\n";
     }
     return mcp::runHeadless(options);
   } catch (const mcp::OptionsError& e) {

@@ -35,7 +35,7 @@ class EngineSession {
 
   // From where and how the agent's pictures are taken.
   const View& view() const { return view_; }
-  void setView(const View& view) { view_ = view; }
+  void setView(const View& view);
 
   // The last run, or null.
   const std::shared_ptr<const engine::Run>& run() const { return run_; }

@@ -7,6 +7,9 @@
 
 include(FetchContent)
 include(third_party_deps/lodepng)
+# for the viewer; both are the versions that upstream uses
+include(third_party_deps/glfw)
+include(third_party_deps/dear_imgui)
 
 find_package(Threads REQUIRED)
 find_package(Boost 1.74 REQUIRED)
@@ -44,6 +47,9 @@ set(AGENTIC_TEST_SOURCES ${AGENTIC_SOURCES})
 list(FILTER AGENTIC_TEST_SOURCES INCLUDE REGEX "_test\\.cc$")
 list(FILTER AGENTIC_SOURCES EXCLUDE REGEX "(_test|/app/Main)\\.cc$")
 
+add_library(agentic_imgui_glfw STATIC ${MUJOCO_DEAR_IMGUI_SOURCE_DIR}/backends/imgui_impl_glfw.cpp)
+target_link_libraries(agentic_imgui_glfw PUBLIC dear_imgui glfw)
+
 add_library(agentic_core STATIC ${AGENTIC_SOURCES})
 target_compile_features(agentic_core PUBLIC cxx_std_20)
 target_include_directories(
@@ -58,7 +64,7 @@ target_link_libraries(
          OpenSSL::Crypto
          Threads::Threads
          ${CMAKE_DL_LIBS}
-  PRIVATE lodepng
+  PRIVATE lodepng agentic_imgui_glfw dear_imgui_OpenGL3
 )
 
 add_executable(agentic_mujoco app/Main.cc)

@@ -181,9 +181,14 @@ def free_port():
 
 
 class HttpServer:
-    """Starts the program as an HTTP server, as Jigwork does."""
+    """Starts the program as an HTTP server, as Jigwork does.
 
-    def __init__(self, binary, *options, env=None, headless=True, wait=30):
+    With AGENTIC_TEST_VIEWER=1 it opens the viewer instead, unless the caller chooses.
+    """
+
+    def __init__(self, binary, *options, env=None, headless=None, wait=30):
+        if headless is None:
+            headless = os.environ.get("AGENTIC_TEST_VIEWER") != "1"
         self.folder = tempfile.TemporaryDirectory(prefix="agentic-mujoco-server-")
         self.token_file = os.path.join(self.folder.name, "token")
         self.log_path = os.path.join(self.folder.name, "stderr")

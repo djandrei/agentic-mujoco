@@ -148,6 +148,8 @@ void GlContext::makeCurrent() {
   }
 }
 
+void GlContext::release() { egl_->makeCurrent(egl_->display, nullptr, nullptr, nullptr); }
+
 bool GlContext::isSoftware() const {
   return renderer_.find("llvmpipe") != std::string::npos ||
          renderer_.find("softpipe") != std::string::npos ||

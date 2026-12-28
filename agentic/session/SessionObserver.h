@@ -5,11 +5,14 @@
 
 #include <mujoco/mujoco.h>
 
+#include <memory>
+
 namespace mcp {
 
 namespace engine {
+struct Compiled;
 struct Run;
-}
+}  // namespace engine
 
 class EngineSession;
 struct Change;
@@ -26,6 +29,11 @@ class SessionObserver {
   // was written.
   virtual void filesChanged(EngineSession& /*session*/, const Change& /*change*/,
                             const FileChange* /*content*/) {}
+  // A tool uses a model: just compiled, successfully or not, or known already.
+  virtual void modelUsed(EngineSession& /*session*/,
+                         const std::shared_ptr<const engine::Compiled>& /*compiled*/) {}
+  // The agent set the camera or the display options.
+  virtual void viewChanged(EngineSession& /*session*/) {}
   // About every 30 ms while a simulation runs, with its current state.
   virtual void runAdvanced(EngineSession& /*session*/, const engine::Run& /*run*/,
                            const mjData* /*data*/) {}

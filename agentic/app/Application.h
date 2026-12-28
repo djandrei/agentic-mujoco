@@ -24,6 +24,7 @@ class Application {
 
   Server& server() { return *server_; }
   SessionManager& sessions() { return sessions_; }
+  ToolRegistry& tools() { return tools_; }
 
  private:
   SessionManager sessions_;
