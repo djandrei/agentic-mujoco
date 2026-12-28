@@ -40,7 +40,7 @@ class Viewer:
         return self.client.call("viewer_state", input=list(events))
 
     def click(self, label):
-        x, y, width, height = self.state()["buttons"][label]
+        x, y, width, height = self.state()["places"][label]
         return self.state({"move": [x + width / 2, y + height / 2]}, {"down": 0}, {"up": 0})
 
     def drag(self, start, end, button=0):
@@ -65,7 +65,7 @@ def check_view(viewer):
     assert state["file"] == "main.xml" and state["ownCamera"] is None, state
     before, camera = picture(client), client.call("camera_get")
     viewer.save_screenshot("viewer-agent.png")
-    state = viewer.drag([500, 300], [700, 350])
+    state = viewer.drag([500, 200], [700, 250])
     assert state["ownCamera"], state
     turned = state["ownCamera"]
     assert viewer.state({"wheel": 3})["ownCamera"]["distance"] < turned["distance"]
@@ -73,9 +73,35 @@ def check_view(viewer):
     assert picture(client) == before, "the person's camera changed the agent's picture"
     assert client.call("camera_get") == camera
     assert viewer.click("Agent's view")["ownCamera"] is None
-    viewer.drag([500, 300], [600, 300], button=1)
+    viewer.drag([500, 200], [600, 200], button=1)
     client.call("camera_set", azimuth=90)
     assert viewer.state()["ownCamera"] is None, "the agent's next camera wins"
+
+
+def check_following(viewer):
+    """Every event reaches its panel; a paused agent can do nothing."""
+    client = viewer.client
+    client.call("file_write", path="main.xml", content=MODEL.replace("0.3", "0.4"))
+    client.fails("model_element", type="joint", name="nothing")
+    client.call("file_write", path="bad.xml", content="<mujoco><worldbody><geom/></worldbody></mujoco>")
+    client.call("model_check", file="bad.xml")
+    state = viewer.state()
+    calls = [(call["tool"], bool(call["error"])) for call in state["calls"][-4:]]
+    assert calls == [("file_write", False), ("model_element", True), ("file_write", False),
+                     ("model_check", False)], calls
+    change = state["changes"][-2]
+    assert "0.3" in change["removed"][0] and "0.4" in change["added"][0], change
+    assert any(message["file"] == "bad.xml" and message["severity"] == "error"
+               for message in state["messages"]), state["messages"]
+    assert state["file"] == "main.xml", "a model that fails leaves the last one on screen"
+    viewer.save_screenshot("viewer-panels.png")
+
+    assert viewer.click("Pause agent")["paused"]
+    problem = client.fails("file_write", path="main.xml", content="lost")
+    assert "paused" in str(problem), problem
+    client.call("status")
+    assert not viewer.click("Resume agent")["paused"]
+    assert "lost" not in client.call("file_read", path="main.xml")["content"]
 
 
 with virtual_display() as env:
@@ -94,6 +120,7 @@ with virtual_display() as env:
             file.write(MODEL)
         viewer = Viewer(project, env)
         check_view(viewer)
+        check_following(viewer)
         code, seconds = viewer.server.stop()
         assert code == 0 and seconds < 5, (code, seconds, viewer.server.stderr())
         print("ok view")

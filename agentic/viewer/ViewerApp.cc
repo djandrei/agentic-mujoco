@@ -7,6 +7,7 @@
 #include <cstdlib>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -71,6 +72,19 @@ int runViewer(const Options& options) {
   application.sessions().setCurrentChanged(
       [&model](EngineSession* session) { model.follow(session); });
   if (!options.project.empty()) application.sessions().open(options.project);
+
+  application.server().setToolGate([&model, &window](const std::string& tool) {
+    if (auto refusal = model.refusal(tool)) return refusal;
+    if (tool != "viewer_state") {
+      model.callStarted(tool);
+      window.frameIfDue();  // so that a long compile shows what is going on
+    }
+    return std::optional<std::string>();
+  });
+  application.server().setToolObserver([&model](const std::string& tool, const json& arguments,
+                                                const ToolResult& result, double millis) {
+    if (tool != "viewer_state") model.callFinished(tool, arguments, result, millis);
+  });
 
   MainThreadQueue queue(ViewerWindow::wake);
   HttpOptions http;

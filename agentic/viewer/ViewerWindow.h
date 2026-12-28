@@ -5,7 +5,6 @@
 
 #include <array>
 #include <functional>
-#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -13,6 +12,8 @@
 #include <nlohmann/json.hpp>
 
 #include "agentic/view/SceneRenderer.h"
+#include "agentic/viewer/Panels.h"
+#include "agentic/viewer/Places.h"
 #include "agentic/viewer/ViewerModel.h"
 
 struct GLFWwindow;
@@ -55,10 +56,7 @@ class ViewerWindow {
   void draw();
   void drawScene(const mjrRect& area);
   void drawStatusBar();
-  void moveCamera(float width, float height);
-  // An ImGui button whose place is kept for the tests.
-  bool button(const char* label);
-  void remember(const char* label);
+  void moveCamera(const std::array<float, 4>& area);
 
   ViewerModel& model_;
   GLFWwindow* window_ = nullptr;
@@ -68,7 +66,8 @@ class ViewerWindow {
   double lastFrame_ = 0;
   long frames_ = 0;
   Placement shown_;  // the camera of the last frame
-  std::map<std::string, std::array<float, 4>> places_;
+  Places places_;
+  Panels panels_{model_, places_};
   std::function<void()> input_;  // given to ImGui in the next frame
   Image* screenshot_ = nullptr;  // filled by the next frame
 };

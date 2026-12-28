@@ -118,16 +118,18 @@ void ViewerWindow::frame() {
 void ViewerWindow::draw() {
   const ImGuiViewport* viewport = ImGui::GetMainViewport();
   const float bar = ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().WindowPadding.y;
-  const ImVec2 size(viewport->Size.x, std::max(1.0f, viewport->Size.y - bar));
+  const float width = viewport->Size.x, height = std::max(1.0f, viewport->Size.y - bar);
+  const auto free = panels_.draw(width, height);
 
   // the 3D view, in pixels from the bottom
   const float scale = ImGui::GetIO().DisplayFramebufferScale.x;
-  const int below = static_cast<int>(bar * scale);
-  drawScene(mjrRect{0, below, static_cast<int>(size.x * scale), static_cast<int>(size.y * scale)});
-  moveCamera(size.x, size.y);
+  const auto pixels = [scale](float points) { return static_cast<int>(points * scale); };
+  drawScene(mjrRect{pixels(free[0]), pixels(viewport->Size.y - free[1] - free[3]), pixels(free[2]),
+                    pixels(free[3])});
+  moveCamera(free);
 
-  ImGui::SetNextWindowPos({viewport->Pos.x, viewport->Pos.y + size.y});
-  ImGui::SetNextWindowSize({size.x, bar});
+  ImGui::SetNextWindowPos({viewport->Pos.x, viewport->Pos.y + height});
+  ImGui::SetNextWindowSize({width, bar});
   ImGui::Begin("Status", nullptr,
                ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
                    ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings);
@@ -163,8 +165,9 @@ void ViewerWindow::drawScene(const mjrRect& area) {
 }
 
 // Left button turns, right button moves, wheel and middle button zoom.
-void ViewerWindow::moveCamera(float width, float height) {
+void ViewerWindow::moveCamera(const std::array<float, 4>& area) {
   const ImGuiIO& io = ImGui::GetIO();
+  const float width = area[2], height = area[3];
   if (io.WantCaptureMouse || !model_.compiled() || width < 1 || height < 1) return;
   int action = mjMOUSE_NONE;
   double nearer = 1;  // factor for the distance
@@ -199,19 +202,16 @@ void ViewerWindow::moveCamera(float width, float height) {
   model_.ownCamera() = placement;
 }
 
-void ViewerWindow::remember(const char* label) {
-  const ImVec2 low = ImGui::GetItemRectMin(), high = ImGui::GetItemRectMax();
-  places_[label] = {low.x, low.y, high.x - low.x, high.y - low.y};
-}
-
-bool ViewerWindow::button(const char* label) {
-  const bool pressed = ImGui::Button(label);
-  remember(label);
-  return pressed;
-}
-
 void ViewerWindow::drawStatusBar() {
   ImGui::AlignTextToFramePadding();
+  if (model_.paused) {
+    ImGui::PushStyleColor(ImGuiCol_Button, IM_COL32(170, 90, 20, 255));
+    if (places_.button("Resume agent")) model_.paused = false;
+    ImGui::PopStyleColor();
+  } else if (places_.button("Pause agent")) {
+    model_.paused = true;
+  }
+  ImGui::SameLine();
   if (model_.session()) {
     ImGui::TextUnformatted(model_.session()->project().root().filename().string().c_str());
     if (model_.compiled()) {
@@ -221,7 +221,7 @@ void ViewerWindow::drawStatusBar() {
     ImGui::SameLine();
   }
   if (model_.ownCamera()) {
-    if (button("Agent's view")) model_.ownCamera().reset();
+    if (places_.button("Agent's view")) model_.ownCamera().reset();
     ImGui::SameLine();
   }
   if (!problem_.empty()) {
@@ -264,7 +264,7 @@ nlohmann::json ViewerWindow::toJson() const {
   glfwGetWindowSize(window_, &width, &height);
   return {{"window", {width, height}},
           {"frames", frames_},
-          {"buttons", places_},
+          {"places", places_.all()},
           {"problem", problem_},
           {"server", serverText_}};
 }
