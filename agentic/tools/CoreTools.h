@@ -6,6 +6,7 @@
 #include <string>
 
 #include "agentic/protocol/Registry.h"
+#include "agentic/session/SessionManager.h"
 
 namespace mcp {
 
@@ -15,6 +16,7 @@ std::string serverInstructions();
 // True with AGENTIC_TEST_HOOKS=1, which adds tools for the end-to-end tests.
 bool testHooksEnabled();
 
-void registerCoreTools(ToolRegistry& tools, std::string mode);
+// Versions, status, projects, messages and changes.
+void registerCoreTools(ToolRegistry& tools, SessionManager& sessions);
 
 }  // namespace mcp

@@ -9,6 +9,7 @@
 #include "agentic/app/Options.h"
 #include "agentic/protocol/Registry.h"
 #include "agentic/protocol/Server.h"
+#include "agentic/session/SessionManager.h"
 #include "agentic/transport/HttpTransport.h"
 
 namespace mcp {
@@ -17,13 +18,15 @@ namespace mcp {
 // server. `mode` is "headless" or "viewer".
 class Application {
  public:
-  explicit Application(std::string mode);
+  // Opens options.project when it is given; throws when that is impossible.
+  Application(const std::string& mode, const Options& options);
   ~Application();
 
   Server& server() { return *server_; }
-  const ToolRegistry& tools() const { return tools_; }
+  SessionManager& sessions() { return sessions_; }
 
  private:
+  SessionManager sessions_;
   ToolRegistry tools_;
   ResourceRegistry resources_;
   PromptRegistry prompts_;

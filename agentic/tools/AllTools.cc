@@ -1,0 +1,17 @@
+// Copyright 2026 Andrei Dimitrief-Jianu
+// SPDX-License-Identifier: Apache-2.0
+
+#include "agentic/tools/AllTools.h"
+
+#include "agentic/tools/CoreTools.h"
+#include "agentic/tools/FileTools.h"
+
+namespace mcp {
+
+void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/,
+                      PromptRegistry& /*prompts*/, SessionManager& sessions) {
+  registerCoreTools(tools, sessions);
+  registerFileTools(tools, sessions);
+}
+
+}  // namespace mcp

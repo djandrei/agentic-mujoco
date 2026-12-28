@@ -14,18 +14,27 @@
 #include "agentic/Capabilities.h"
 #include "agentic/engine/EngineGuard.h"
 #include "agentic/protocol/CallContext.h"
+#include "agentic/session/MessageLog.h"
+#include "agentic/tools/AllTools.h"
 #include "agentic/tools/CoreTools.h"
 #include "agentic/transport/TokenFile.h"
 
 namespace mcp {
 
-Application::Application(std::string mode) {
-  engine::installLogHandler(nullptr);
-  registerCoreTools(tools_, std::move(mode));
+Application::Application(const std::string& mode, const Options& options) : sessions_(mode) {
+  engine::installLogHandler([](const engine::EngineMessage& message) {
+    LogMessage entry;
+    entry.severity = message.level >= mjLOG_ERROR ? "error" : "warning";
+    entry.source = "engine";
+    entry.text = message.text;
+    MessageLog::instance().record(std::move(entry));
+  });
+  registerAllTools(tools_, resources_, prompts_, sessions_);
   applyCapabilities(tools_, capabilitiesOff());
   server_ =
       std::make_unique<Server>(ServerInfo{serverName(), serverVersion(), serverInstructions()},
                                tools_, resources_, prompts_);
+  if (!options.project.empty()) sessions_.open(options.project);
 }
 
 Application::~Application() = default;

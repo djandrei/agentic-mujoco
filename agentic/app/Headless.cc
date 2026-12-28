@@ -89,7 +89,7 @@ int serveHttp(Application& application, const Options& options) {
 }  // namespace
 
 int runHeadless(const Options& options) {
-  Application application("headless");
+  Application application("headless", options);
   installSignalHandlers();
   return options.stdio ? serveStdio(application) : serveHttp(application, options);
 }

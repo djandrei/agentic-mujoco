@@ -15,3 +15,4 @@ function(agentic_e2e NAME SCRIPT)
 endfunction()
 
 agentic_e2e(launch launch_check.py)
+agentic_e2e(project project_check.py)
