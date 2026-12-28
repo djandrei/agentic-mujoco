@@ -44,6 +44,7 @@ if(NOT EMSCRIPTEN)
   option(MUJOCO_BUILD_SIMULATE "Build simulate library for MuJoCo" ON)
   option(MUJOCO_BUILD_STUDIO "Build studio library for MuJoCo" OFF)
   option(MUJOCO_BUILD_TESTS "Build tests for MuJoCo" ON)
+  option(MUJOCO_BUILD_AGENTIC "Build agentic-mujoco, the MCP server for AI agents" OFF)
   option(MUJOCO_TEST_PYTHON_UTIL "Build and test utility libraries for Python bindings" ON)
   option(MUJOCO_WITH_USD "Build with OpenUSD" OFF)
   option(MUJOCO_USE_FILAMENT "Use filament rendering" OFF)
@@ -328,6 +329,10 @@ endif()
 
 if(MUJOCO_BUILD_EXAMPLES)
   add_subdirectory(sample)
+endif()
+
+if(MUJOCO_BUILD_AGENTIC)
+  add_subdirectory(agentic)
 endif()
 
 if(MUJOCO_WITH_USD)
