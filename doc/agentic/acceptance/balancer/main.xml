@@ -1,0 +1,77 @@
+<mujoco model="balancer">
+  <!-- Two-wheeled balancing robot: 0.40 m tall, 3.0 kg. Forward is +x. The chassis origin is on the wheel axle. -->
+  <compiler angle="radian"/>
+  <option timestep="0.002" integrator="implicitfast"/>
+
+  <default>
+    <default class="wheel">
+      <!-- armature: rotor of about 1.2e-6 kg m^2 behind a 36:1 gearbox -->
+      <joint axis="0 1 0" armature="0.0015" damping="0.001" frictionloss="0.01"/>
+      <geom type="cylinder" size="0.08 0.013" euler="1.5707963 0 0" mass="0.15" friction="0.9 0.005 0.0001" rgba="0.12 0.12 0.13 1"/>
+    </default>
+    <default class="plate">
+      <geom type="box" size="0.035 0.07 0.0025" mass="0.12" rgba="0.75 0.77 0.8 1"/>
+    </default>
+    <default class="post">
+      <geom type="cylinder" size="0.004" mass="0.06" rgba="0.55 0.57 0.6 1"/>
+    </default>
+    <default class="gearmotor">
+      <!-- 24 V, 36:1 brushless gearmotor: no-load speed 52 rad/s (500 rpm), still 1 N m at 43 rad/s (415 rpm).
+           The control is the fraction of the supply voltage: torque = 5.9 u - 0.113 w.
+           The driver's current limit keeps it within 1.0 N m. -->
+      <general gaintype="fixed" gainprm="5.9" biastype="affine" biasprm="0 0 -0.113"
+               ctrlrange="-1 1" forcerange="-1 1"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.32 0.38 0.45" rgb2="0.25 0.3 0.36" width="256" height="256"/>
+    <material name="grid" texture="grid" texrepeat="20 20" texuniform="false"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0 -1 3" dir="0 0.3 -1"/>
+    <geom name="floor" type="plane" size="5 5 0.1" material="grid" friction="0.9 0.005 0.0001"/>
+
+    <body name="chassis" pos="0 0 0.08">
+      <freejoint name="root"/>
+      <geom name="motor_left" type="cylinder" size="0.0185 0.033" pos="0 0.036 0" euler="1.5707963 0 0" mass="0.2" rgba="0.7 0.6 0.3 1"/>
+      <geom name="motor_right" type="cylinder" size="0.0185 0.033" pos="0 -0.036 0" euler="1.5707963 0 0" mass="0.2" rgba="0.7 0.6 0.3 1"/>
+      <geom name="plate_bottom" class="plate" pos="0 0 0.021"/>
+      <geom name="driver" type="box" size="0.025 0.03 0.008" pos="0 0 0.0315" mass="0.08" rgba="0.7 0.15 0.15 1"/>
+      <geom name="plate_middle" class="plate" pos="0 0 0.125"/>
+      <geom name="computer" type="box" size="0.022 0.042 0.015" pos="0 0 0.1425" mass="0.3" rgba="0.1 0.45 0.25 1"/>
+      <geom name="plate_upper" class="plate" pos="0 0 0.235"/>
+      <geom name="battery" type="box" size="0.022 0.05 0.022" pos="0 0 0.2595" mass="0.9" rgba="0.15 0.3 0.7 1"/>
+      <geom name="plate_top" class="plate" pos="0 0 0.3175"/>
+      <geom name="post_fl" class="post" fromto="0.029 0.06 0.0235 0.029 0.06 0.315"/>
+      <geom name="post_fr" class="post" fromto="0.029 -0.06 0.0235 0.029 -0.06 0.315"/>
+      <geom name="post_bl" class="post" fromto="-0.029 0.06 0.0235 -0.029 0.06 0.315"/>
+      <geom name="post_br" class="post" fromto="-0.029 -0.06 0.0235 -0.029 -0.06 0.315"/>
+      <geom name="panel_left" type="box" size="0.035 0.0015 0.14575" pos="0 0.0715 0.16925" mass="0.15" rgba="0.9 0.5 0.15 1"/>
+      <geom name="panel_right" type="box" size="0.035 0.0015 0.14575" pos="0 -0.0715 0.16925" mass="0.15" rgba="0.9 0.5 0.15 1"/>
+      <site name="top" pos="0 0 0.32" size="0.008" rgba="1 0 0 1"/>
+      <site name="imu" pos="0 0 0.021" size="0.004"/>
+
+      <body name="wheel_left" pos="0 0.09 0">
+        <joint name="wheel_left" class="wheel"/>
+        <geom name="wheel_left" class="wheel"/>
+      </body>
+      <body name="wheel_right" pos="0 -0.09 0">
+        <joint name="wheel_right" class="wheel"/>
+        <geom name="wheel_right" class="wheel"/>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <general name="motor_left" class="gearmotor" joint="wheel_left"/>
+    <general name="motor_right" class="gearmotor" joint="wheel_right"/>
+  </actuator>
+
+  <sensor>
+    <gyro name="gyro" site="imu"/>
+    <accelerometer name="accelerometer" site="imu"/>
+    <framezaxis name="up" objtype="site" objname="top"/>
+  </sensor>
+</mujoco>

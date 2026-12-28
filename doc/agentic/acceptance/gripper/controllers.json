@@ -1,0 +1,5 @@
+[
+  {"type": "constant", "actuator": "grip", "value": 0.072},
+  {"type": "sine", "actuator": "shake", "amplitude": 0.035, "frequencyHz": 3, "phaseRad": -1.5707963267948966, "offset": 0.035, "fromS": 1, "untilS": 6},
+  {"type": "constant", "actuator": "shake", "value": 0, "fromS": 6}
+]

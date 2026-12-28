@@ -9,6 +9,7 @@
 namespace mcp::embedded {
 
 std::string_view menagerie();  // agentic/library/menagerie.json
+std::string_view hosts();      // agentic/hosts.json
 std::string_view manual();     // made by agentic/docs/make_manual.py
 // agentic/docs/guides/
 std::string_view guideFirstRobot();

@@ -78,6 +78,7 @@ std::string_view mcp::embedded::@FUNCTION@() {
 endfunction()
 
 add_library(agentic_core STATIC ${AGENTIC_SOURCES})
+agentic_embed(hosts ${CMAKE_CURRENT_SOURCE_DIR}/hosts.json)
 agentic_embed(menagerie ${CMAKE_CURRENT_SOURCE_DIR}/library/menagerie.json)
 
 # The manual is made from MuJoCo's documentation, so that it fits the version.

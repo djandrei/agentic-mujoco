@@ -1,0 +1,110 @@
+<mujoco model="shaken_parallel_gripper">
+  <!-- Fingers close along x. The carriage shakes along y, so the cup is held by friction alone,
+       both against gravity and against the shaking. -->
+  <!-- Euler keeps the servo's kv explicit, so the accelerometer agrees with the real change of speed.
+       impratio stiffens sticking friction (less numerical creep); the friction limit stays mu * N. -->
+  <option timestep="0.0005" integrator="Euler" cone="elliptic" impratio="100"/>
+  <statistic center="0 0.03 0.25" extent="0.5"/>
+
+  <default>
+    <default class="visual">
+      <geom contype="0" conaffinity="0"/>
+    </default>
+    <default class="finger">
+      <!-- q = 0: pads just touch a 70 mm cup. Positive closes. Opening: 100 mm to 10 mm. -->
+      <joint type="slide" range="-0.015 0.030" damping="2" frictionloss="0.2" armature="0.02"/>
+      <geom rgba="0.75 0.77 0.8 1"/>
+    </default>
+    <default class="pad">
+      <!-- Rubber on glazed ceramic: 0.8, a moderate value for dry rubber -->
+      <geom type="box" size="0.002 0.012 0.005" mass="0.001" friction="0.8 0.005 0.0001" condim="4"
+            priority="1" solref="0.01 1" rgba="0.1 0.1 0.1 1"/>
+    </default>
+  </default>
+
+  <asset>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.8 0.82 0.85" rgb2="0.7 0.72 0.75" width="256" height="256"/>
+    <material name="grid" texture="grid" texrepeat="10 10" texuniform="true"/>
+    <texture name="sky" type="skybox" builtin="gradient" rgb1="0.9 0.95 1" rgb2="0.5 0.6 0.75" width="128" height="128"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.5 -0.6 1.2" dir="-0.4 0.5 -1"/>
+    <geom name="floor" type="plane" size="1 1 0.05" material="grid"/>
+    <geom name="rail" class="visual" type="box" pos="0 0.035 0.405" size="0.02 0.25 0.015" rgba="0.35 0.37 0.4 1"/>
+    <geom name="post_a" class="visual" type="box" pos="0 -0.2 0.195" size="0.02 0.015 0.195" rgba="0.35 0.37 0.4 1"/>
+    <geom name="post_b" class="visual" type="box" pos="0 0.27 0.195" size="0.02 0.015 0.195" rgba="0.35 0.37 0.4 1"/>
+
+    <body name="carriage" pos="0 0 0.365">
+      <joint name="carriage" type="slide" axis="0 1 0" range="-0.05 0.13" damping="2"/>
+      <geom name="carriage" type="box" size="0.04 0.04 0.02" mass="0.6" rgba="0.85 0.45 0.15 1"/>
+
+      <body name="gripper" pos="0 0 -0.06">
+        <geom name="palm" type="box" size="0.075 0.025 0.02" mass="0.25" rgba="0.2 0.35 0.6 1"/>
+        <geom name="neck" type="box" pos="0 0 0.03" size="0.02 0.02 0.01" mass="0.03" rgba="0.2 0.35 0.6 1"/>
+        <geom name="motor_case" type="box" pos="0 -0.036 0" size="0.012 0.011 0.012" mass="0.014" rgba="0.15 0.15 0.18 1"/>
+        <site name="gripper_ref" size="0.003"/>
+
+        <body name="finger_left" pos="-0.043 0 -0.032" childclass="finger">
+          <joint name="finger_left" axis="1 0 0"/>
+          <geom name="slider_left" type="box" pos="0 0 0.003" size="0.01 0.014 0.007" mass="0.012"/>
+          <geom name="plate_left" type="box" pos="0 0 -0.0515" size="0.004 0.012 0.0475" mass="0.025"/>
+          <geom name="pad_left_1" class="pad" pos="0.006 0 -0.067"/>
+          <geom name="pad_left_2" class="pad" pos="0.006 0 -0.079"/>
+          <geom name="pad_left_3" class="pad" pos="0.006 0 -0.091"/>
+          <site name="grip_left" type="box" pos="0.006 0 -0.079" size="0.006 0.015 0.02" rgba="0 1 0 0"/>
+        </body>
+
+        <body name="finger_right" pos="0.043 0 -0.032" childclass="finger">
+          <joint name="finger_right" axis="-1 0 0"/>
+          <geom name="slider_right" type="box" pos="0 0 0.003" size="0.01 0.014 0.007" mass="0.012"/>
+          <geom name="plate_right" type="box" pos="0 0 -0.0515" size="0.004 0.012 0.0475" mass="0.025"/>
+          <geom name="pad_right_1" class="pad" pos="-0.006 0 -0.067"/>
+          <geom name="pad_right_2" class="pad" pos="-0.006 0 -0.079"/>
+          <geom name="pad_right_3" class="pad" pos="-0.006 0 -0.091"/>
+          <site name="grip_right" type="box" pos="-0.006 0 -0.079" size="0.006 0.015 0.02" rgba="0 1 0 0"/>
+        </body>
+      </body>
+    </body>
+
+    <!-- Ceramic cup: outer diameter 70 mm, height 90 mm, wall 4 mm, 200 g.
+         The pads are centred on its centre of mass, 6 mm below mid height. -->
+    <body name="cup" pos="0 0 0.2">
+      <freejoint name="cup"/>
+      <geom name="cup_collision" type="cylinder" size="0.035 0.045" mass="0" group="3"/>
+      <geom name="cup_base" class="visual" type="cylinder" pos="0 0 -0.043" size="0.031 0.002" mass="0.028" rgba="0.95 0.93 0.88 1"/>
+      <replicate count="24" euler="0 0 15">
+        <geom class="visual" type="box" pos="0.0328 0 0" size="0.002 0.0046 0.045" mass="0.0071666667" rgba="0.95 0.93 0.88 1"/>
+      </replicate>
+    </body>
+  </worldbody>
+
+  <equality>
+    <!-- Both racks mesh with the same pinion, so the fingers move together -->
+    <joint name="rack_sync" joint1="finger_left" joint2="finger_right" polycoef="0 1 0 0 0" solref="0.005 1"/>
+  </equality>
+
+  <tendon>
+    <!-- Mean finger travel = pinion radius * pinion angle -->
+    <fixed name="racks">
+      <joint joint="finger_left" coef="0.5"/>
+      <joint joint="finger_right" coef="0.5"/>
+    </fixed>
+  </tendon>
+
+  <actuator>
+    <!-- Micro gearmotor, control = torque in Nm, 0.2 Nm stall. Pinion radius 6 mm: gear = 1/0.006.
+         Force of each finger = torque / (2 * 0.006). -->
+    <motor name="grip" tendon="racks" gear="166.6667" ctrlrange="-0.2 0.2"/>
+    <position name="shake" joint="carriage" kp="20000" kv="280" ctrlrange="-0.05 0.13" forcerange="-150 150"/>
+  </actuator>
+
+  <sensor>
+    <accelerometer name="accel" site="gripper_ref"/>
+    <touch name="grip_left" site="grip_left"/>
+    <touch name="grip_right" site="grip_right"/>
+    <framepos name="cup_in_gripper" objtype="xbody" objname="cup" reftype="site" refname="gripper_ref"/>
+    <framezaxis name="cup_axis" objtype="xbody" objname="cup" reftype="site" refname="gripper_ref"/>
+    <framexaxis name="cup_xaxis" objtype="xbody" objname="cup" reftype="site" refname="gripper_ref"/>
+  </sensor>
+</mujoco>

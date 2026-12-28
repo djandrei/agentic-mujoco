@@ -12,6 +12,7 @@
 
 #include "agentic/BuildInfo.h"
 #include "agentic/Capabilities.h"
+#include "agentic/Embedded.h"
 #include "agentic/protocol/CallContext.h"
 #include "agentic/session/MessageLog.h"
 #include "agentic/tools/Output.h"
@@ -90,15 +91,21 @@ bool testHooksEnabled() {
 }
 
 void registerCoreTools(ToolRegistry& tools, SessionManager& sessions) {
-  tools.add(ToolDef{"version", "Report the versions of this server, of MuJoCo and of the protocol.",
+  json hosts = json::array();
+  const json hostsFile = json::parse(embedded::hosts());
+  for (const auto& entry : hostsFile["hosts"]) hosts.push_back(entry["host"]);
+  tools.add(ToolDef{"version",
+                    "Report the versions of this server, of MuJoCo and of the protocol, and the "
+                    "hosts that its tools may connect to.",
                     args::object({}),
-                    [&sessions](const json&) {
+                    [&sessions, hosts](const json&) {
                       return ToolResult::data(json{{"server", serverName()},
                                                    {"version", serverVersion()},
                                                    {"commit", serverCommit()},
                                                    {"mujoco", mujocoVersion()},
                                                    {"protocolVersion", protocolVersion()},
-                                                   {"mode", sessions.mode()}});
+                                                   {"mode", sessions.mode()},
+                                                   {"hosts", hosts}});
                     },
                     hints::kReads});
 

@@ -1,0 +1,187 @@
+name: Agentic release
+
+# Pushing a tag agentic-YYYY.MM.N publishes a GitHub release of that tag with
+# the source tarball, the x86_64 AppImage and SHA256SUMS, after the fork's CI
+# and the tests of both files pass. The tag must be on agentic, and the release
+# notes must be in doc/agentic/releases/<tag>.md.
+#
+# Started by hand (Actions > Agentic release > Run workflow), it builds and
+# tests the chosen branch with the given version and never publishes: a dry run.
+#
+# Scripts: scripts/agentic/ (they also run locally).
+
+on:
+  push:
+    tags:
+      - 'agentic-*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build as, YYYY.MM.N (dry run: nothing is published)'
+        required: true
+
+concurrency:
+  group: agentic-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      publish: ${{ steps.check.outputs.publish }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        fetch-depth: 0
+        persist-credentials: false
+
+    - name: Check the tag, the notes and existing releases
+      id: check
+      env:
+        EVENT: ${{ github.event_name }}
+        REF_NAME: ${{ github.ref_name }}
+        INPUT_VERSION: ${{ inputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        fail() { echo "::error::$1"; exit 1; }
+        if [ "$EVENT" = push ]; then
+          TAG="$REF_NAME"
+          [[ "$TAG" =~ ^agentic-([0-9]{4}\.[0-9]{2}\.[0-9]+)$ ]] || fail "Tag $TAG is not agentic-YYYY.MM.N"
+          VERSION="${BASH_REMATCH[1]}"
+          git merge-base --is-ancestor "$TAG^{commit}" origin/agentic || fail "Tag $TAG is not on the agentic branch"
+          [ -f "doc/agentic/releases/$TAG.md" ] || fail "Release notes doc/agentic/releases/$TAG.md are missing"
+          if gh release view "$TAG" >/dev/null 2>&1; then fail "Release $TAG exists already; it is not replaced"; fi
+          PUBLISH=true
+        else
+          VERSION="$INPUT_VERSION"
+          [[ "$VERSION" =~ ^[0-9]{4}\.[0-9]{2}\.[0-9]+$ ]] || fail "Version $VERSION is not YYYY.MM.N"
+          PUBLISH=false
+        fi
+        echo "version=$VERSION" | tee -a "$GITHUB_OUTPUT"
+        echo "publish=$PUBLISH" | tee -a "$GITHUB_OUTPUT"
+
+  tests:
+    needs: check
+    uses: ./.github/workflows/agentic-ci.yml
+
+  source:
+    needs: check
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+
+    - name: Make the source tarball
+      run: scripts/agentic/release-source.sh "$VERSION" dist
+
+    - uses: actions/upload-artifact@v6
+      with:
+        name: source
+        path: dist/*.tar.gz
+        if-no-files-found: error
+
+    - name: Install dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build libboost-dev libssl-dev xvfb xauth \
+          libegl1 libgl1 libopengl0 libegl-mesa0 libgl1-mesa-dri \
+          libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+          libwayland-dev libxkbcommon-dev
+
+    - name: Build and test from the tarball alone
+      env:
+        LIBGL_ALWAYS_SOFTWARE: 1
+        JOBS: 2
+      run: scripts/agentic/release-test-source.sh "dist/agentic-mujoco-$VERSION-src.tar.gz" "$VERSION" "$RUNNER_TEMP/srctest"
+
+  appimage:
+    needs: [check, source]
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+
+    - uses: actions/download-artifact@v7
+      with:
+        name: source
+        path: dist
+
+    - name: Build the AppImage
+      run: scripts/agentic/release-appimage.sh "dist/agentic-mujoco-$VERSION-src.tar.gz" "$VERSION" appimage
+
+    - name: Test on Ubuntu
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y xvfb xauth openssl libegl1 libgl1 libopengl0 libegl-mesa0 libgl1-mesa-dri \
+          libglx-mesa0 libx11-6 libxrandr2 libxinerama1 libxcursor1 libxi6
+        scripts/agentic/release-test-appimage.sh "appimage/agentic-mujoco-$VERSION-x86_64.AppImage" "$VERSION"
+
+    - name: Test on Fedora
+      run: |
+        docker run --rm -v "$PWD:/src:ro" -e VERSION fedora:latest bash -c '
+          set -euo pipefail
+          dnf install -y -q python3 xorg-x11-server-Xvfb xorg-x11-xauth openssl mesa-dri-drivers \
+            mesa-libGL mesa-libEGL libglvnd-opengl libX11 libXrandr libXinerama libXcursor libXi
+          /src/scripts/agentic/release-test-appimage.sh "/src/appimage/agentic-mujoco-$VERSION-x86_64.AppImage" "$VERSION"'
+
+    - name: Hosting test, with the limits of a pod
+      run: scripts/agentic/hosting-test.sh "appimage/agentic-mujoco-$VERSION-x86_64.AppImage"
+
+    - name: Hosting test under gVisor
+      env:
+        GVISOR: https://storage.googleapis.com/gvisor/releases/release/20261228/x86_64/gvisor.tar.bz2
+        SHA512: 762f9518dd5a0c9139ef0b27b5c85e5973b7a93308a04cf02fb23a1df229d4986070086edb192b0cfe21318a60c85172b4a665688b76aec2c6035cb35e71d417
+      run: |
+        curl -fsSL -o "$RUNNER_TEMP/gvisor.tar.bz2" "$GVISOR"
+        echo "$SHA512  $RUNNER_TEMP/gvisor.tar.bz2" | sha512sum -c
+        mkdir "$RUNNER_TEMP/gvisor"
+        tar -xf "$RUNNER_TEMP/gvisor.tar.bz2" -C "$RUNNER_TEMP/gvisor"
+        # Ubuntu does not let ordinary programs make user namespaces
+        sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+        RUNSC="$RUNNER_TEMP/gvisor/runsc" scripts/agentic/hosting-test.sh "appimage/agentic-mujoco-$VERSION-x86_64.AppImage"
+
+    - uses: actions/upload-artifact@v6
+      with:
+        name: appimage
+        path: appimage/*.AppImage
+        if-no-files-found: error
+
+  publish:
+    needs: [check, tests, source, appimage]
+    if: needs.check.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+
+    - uses: actions/download-artifact@v7
+      with:
+        path: dist
+        merge-multiple: true
+
+    - name: Create the GitHub release
+      env:
+        TAG: ${{ github.ref_name }}
+        VERSION: ${{ needs.check.outputs.version }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        (cd dist && sha256sum -- *.tar.gz *.AppImage > SHA256SUMS && cat SHA256SUMS)
+        gh release create "$TAG" --verify-tag --latest \
+          --title "agentic-mujoco $VERSION" \
+          --notes-file "doc/agentic/releases/$TAG.md" \
+          dist/*.tar.gz dist/*.AppImage dist/SHA256SUMS

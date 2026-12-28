@@ -1,0 +1,67 @@
+<mujoco model="two_joint_arm">
+  <!-- Planar arm, moves in the x-z plane. Both joints at 0: hanging straight down.
+       shoulder = +90 deg, elbow = 0: straight out along +x.
+       Controls are joint torques in N m (after the gearbox). -->
+  <compiler angle="degree"/>
+  <option timestep="0.001" integrator="implicitfast"/>
+
+  <visual>
+    <global offwidth="1600" offheight="1200"/>
+  </visual>
+  <asset>
+    <material name="alu" rgba="0.75 0.78 0.82 1"/>
+    <material name="motor" rgba="0.15 0.15 0.18 1"/>
+    <material name="stand" rgba="0.35 0.4 0.45 1"/>
+    <material name="load" rgba="0.85 0.35 0.1 1"/>
+    <material name="floor" rgba="0.9 0.9 0.88 1"/>
+  </asset>
+
+  <worldbody>
+    <light pos="0.5 -1.5 2" dir="-0.1 0.6 -0.8"/>
+    <geom name="floor" type="plane" size="1 1 0.1" material="floor"/>
+
+    <!-- Stand, bolted to the floor, behind the plane of the arm -->
+    <body name="base" pos="0 0 0.8">
+      <geom name="foot" type="box" pos="0 0.11 -0.79" size="0.12 0.1 0.01" mass="4" material="stand"/>
+      <geom name="column" type="box" pos="0 0.11 -0.37" size="0.03 0.025 0.41" mass="2.5" material="stand"/>
+      <geom name="shoulder_motor" type="cylinder" fromto="0 0.03 0 0 0.085 0" size="0.035" mass="0.8" material="motor"/>
+
+      <body name="upper_arm">
+        <!-- rotor 1.2e-5 kg m^2 behind 50:1 -->
+        <joint name="shoulder" axis="0 -1 0" range="-20 140" armature="0.03" damping="0.1" frictionloss="0.1"/>
+        <geom name="shoulder_hub" type="cylinder" fromto="0 -0.0125 0 0 0.026 0" size="0.025" mass="0.08" material="alu"/>
+        <!-- aluminium tube 40 x 25 x 2 mm, 0.3 m: 244 mm^2 * 0.3 m * 2700 kg/m^3 = 0.20 kg -->
+        <geom name="upper_tube" type="box" pos="0 0 -0.15" size="0.02 0.0125 0.15" mass="0.20" material="alu"/>
+        <geom name="elbow_bracket" type="cylinder" fromto="0 -0.0125 -0.3 0 0.0125 -0.3" size="0.028" mass="0.06" material="alu"/>
+        <geom name="elbow_motor" type="cylinder" fromto="0 0.0125 -0.3 0 0.06 -0.3" size="0.025" mass="0.40" material="motor"/>
+
+        <body name="forearm" pos="0 0 -0.3">
+          <!-- rotor 5e-6 kg m^2 behind 50:1 -->
+          <joint name="elbow" axis="0 -1 0" range="-135 135" armature="0.0125" damping="0.05" frictionloss="0.04"/>
+          <geom name="elbow_hub" type="cylinder" fromto="0 -0.045 0 0 -0.014 0" size="0.022" mass="0.05" material="alu"/>
+          <!-- aluminium tube 30 x 20 x 2 mm, 0.3 m: 184 mm^2 * 0.3 m * 2700 kg/m^3 = 0.15 kg -->
+          <geom name="forearm_tube" type="box" pos="0 -0.035 -0.15" size="0.015 0.01 0.15" mass="0.15" material="alu"/>
+          <geom name="load_clamp" type="box" pos="0 -0.035 -0.275" size="0.019 0.014 0.005" mass="0.04" material="motor"/>
+          <!-- 0.5 kg steel cube of 40 mm, rigidly fixed, centred on the tip -->
+          <body name="load" pos="0 -0.035 -0.3">
+            <geom name="load" type="box" size="0.02 0.02 0.02" mass="0.5" material="load"/>
+            <site name="tip" size="0.005" rgba="1 0 0 1"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- limits are the continuous (rated) output torques of the gearmotors -->
+    <motor name="shoulder_motor" joint="shoulder" ctrllimited="true" ctrlrange="-12 12" forcelimited="true" forcerange="-12 12"/>
+    <motor name="elbow_motor" joint="elbow" ctrllimited="true" ctrlrange="-4 4" forcelimited="true" forcerange="-4 4"/>
+  </actuator>
+
+  <sensor>
+    <jointpos name="shoulder_angle" joint="shoulder"/>
+    <jointpos name="elbow_angle" joint="elbow"/>
+    <actuatorfrc name="shoulder_torque" actuator="shoulder_motor"/>
+    <actuatorfrc name="elbow_torque" actuator="elbow_motor"/>
+  </sensor>
+</mujoco>

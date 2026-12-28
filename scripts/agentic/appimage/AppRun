@@ -1,0 +1,16 @@
+#!/bin/sh
+# Copyright 2026 Andrei Dimitrief-Jianu
+# SPDX-License-Identifier: Apache-2.0
+HERE="$(dirname "$(readlink -f "$0")")"
+# Each system keeps its certificates elsewhere; OpenSSL in the program looks
+# where Ubuntu has them.
+if [ -z "$SSL_CERT_FILE" ] && [ -z "$SSL_CERT_DIR" ]; then
+  for file in /etc/ssl/certs/ca-certificates.crt /etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem \
+      /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
+    if [ -r "$file" ]; then
+      export SSL_CERT_FILE="$file"
+      break
+    fi
+  done
+fi
+exec "$HERE/usr/bin/agentic-mujoco" "$@"

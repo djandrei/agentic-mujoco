@@ -1,3 +1,20 @@
+# Agentic-MuJoCo
+
+This fork turns MuJoCo into a tool for AI agents that design robots and
+mechanisms. Agents use a [Model Context Protocol](https://modelcontextprotocol.io)
+server that is part of the program: they write and check models, simulate them
+with ready-made controllers, look at pictures and plots, and measure torque,
+reach, clearance and stability. They can install robots from MuJoCo Menagerie,
+import CAD meshes and URDF files, and search the manual without a network.
+
+`agentic-mujoco --project DIR` opens a window that shows what the agent does.
+`agentic-mujoco --mcp-stdio --project DIR` runs without a window, started by the
+agent's client. See [the fork's documentation](doc/agentic/README.md), [how to
+connect an agent](doc/agentic/client-setup.md), [the tools](doc/agentic/tools.md),
+and [security and hosting](doc/agentic/hosting.md).
+
+The physics engine is MuJoCo's, unchanged. The rest of this page is upstream's.
+
 <h1>
   <a href="https://mujoco.org"><img alt="MuJoCo" src="banner.png" width="100%"/></a>
 </h1>

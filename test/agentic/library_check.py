@@ -13,6 +13,8 @@ import hashlib
 import http.server
 import json
 import os
+import select
+import socket
 import ssl
 import subprocess
 import sys
@@ -60,6 +62,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     connections = 0
     fault = None
+    tunnel_to = None  # what the proxy connects to; None: it refuses
+    tunnels = 0
 
     def setup(self):
         super().setup()
@@ -69,6 +73,19 @@ class Handler(http.server.BaseHTTPRequestHandler):
         pass
 
     def do_CONNECT(self):
+        if self.tunnel_to:
+            Handler.tunnels += 1
+            with socket.create_connection(self.tunnel_to) as other:
+                self.send_response(200)
+                self.end_headers()
+                sockets = [self.connection, other]
+                while True:
+                    for ready in select.select(sockets, [], [])[0]:
+                        data = ready.recv(65536)
+                        if not data:
+                            self.close_connection = True
+                            return
+                        sockets[ready is self.connection].sendall(data)
         self.send_response(403)
         self.send_header("Content-Length", "0")
         self.end_headers()
@@ -253,13 +270,23 @@ def check_tls(folder):
             Handler.connections = 0
             client.call("library_install", name="arm")
             assert Handler.connections == 1, "all files come over one connection"
+        with serve() as proxy:
+            Handler.tunnel_to = ("127.0.0.1", port)
+            settings = {"SSL_CERT_FILE": good, "HTTPS_PROXY": f"http://127.0.0.1:{proxy}"}
+            with session(environment(folder, url, **settings)) as (client, _):
+                client.call("library_install", name="arm")
+                assert Handler.tunnels == 1, Handler.tunnels
+            with session(environment(folder, url, NO_PROXY="localhost", **settings)) as (client, _):
+                client.call("library_install", name="arm")
+                assert Handler.tunnels == 1, "NO_PROXY goes past the proxy"
+            Handler.tunnel_to = None
         with session(environment(folder, url, SSL_CERT_FILE=other)) as (client, project):
-            assert "certificate" in str(client.fails("library_install", name="arm"))
+            assert "certificate of localhost is not valid" in str(client.fails("library_install", name="arm"))
             expect_nothing(client, project)
     with serve(other) as port:
         env = environment(folder, f"https://localhost:{port}/", SSL_CERT_FILE=other)
         with session(env) as (client, project):  # trusted, but for another name
-            assert "certificate" in str(client.fails("library_install", name="arm"))
+            assert "certificate of localhost is not valid" in str(client.fails("library_install", name="arm"))
             expect_nothing(client, project)
 
 

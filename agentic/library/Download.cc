@@ -6,6 +6,8 @@
 #include <openssl/evp.h>
 
 #include <algorithm>
+#include <utility>  // before Boost: version 1.74 uses it without including it
+//
 #include <boost/asio.hpp>
 #include <boost/asio/ssl.hpp>
 #include <boost/beast/core.hpp>
@@ -18,7 +20,6 @@
 #include <optional>
 #include <sstream>
 #include <string>
-#include <utility>
 
 #include "agentic/Capabilities.h"
 #include "agentic/protocol/CallContext.h"
@@ -184,7 +185,15 @@ struct Downloader::Connection {
     });
     if (url.secure()) {
       if (proxy) openTunnel();
-      wait([&](auto done) { secure->async_handshake(ssl::stream_base::client, done); });
+      try {
+        wait([&](auto done) { secure->async_handshake(ssl::stream_base::client, done); });
+      } catch (const beast::system_error&) {
+        // the error itself may be an older one that OpenSSL still had
+        const long problem = SSL_get_verify_result(secure->native_handle());
+        if (problem == X509_V_OK) throw;
+        throw ToolError("Cannot download " + url.text() + ": the certificate of " + url.host +
+                        " is not valid: " + X509_verify_cert_error_string(problem));
+      }
     }
   }
 

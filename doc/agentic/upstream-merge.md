@@ -32,6 +32,7 @@ list current.
 |---|---|---|
 | `CMakeLists.txt` | `option(MUJOCO_BUILD_AGENTIC ... OFF)` beside the other options | 0 |
 | `CMakeLists.txt` | `add_subdirectory(agentic)` under that option, before `MUJOCO_WITH_USD` | 0 |
+| `README.md` | A section about the fork above upstream's text | 10 |
 
 No engine source is changed. The fork uses MuJoCo's public C API only.
 

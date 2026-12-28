@@ -139,6 +139,7 @@ def test_stdio():
         assert word not in info["instructions"].lower()
     version = client.call("version")
     assert version["mujoco"] and version["commit"]
+    assert version["hosts"] == ["raw.githubusercontent.com"]
     start = time.time()
     client.cancel_after(0.3, "test_sleep", seconds=20)
     assert time.time() - start < 3

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Agentic-MuJoCo
+Comment=Design and simulate robots together with an AI agent
+Exec=agentic-mujoco
+Icon=agentic-mujoco
+Categories=Science;Robotics;
