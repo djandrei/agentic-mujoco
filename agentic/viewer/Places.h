@@ -19,6 +19,7 @@ class Places {
   // Keeps the place of the item drawn last.
   void item(const std::string& label);
   void panel(const std::string& label);
+  void set(const std::string& label, const std::array<float, 4>& place) { places_[label] = place; }
   const std::map<std::string, std::array<float, 4>>& all() const { return places_; }
 
  private:

@@ -87,15 +87,18 @@ void SceneRenderer::reserve(int width, int height) {
 }
 
 void SceneRenderer::render(mjData* data, const View& view, Placement placement, const mjrRect& area,
-                           const std::string& caption) {
+                           const std::string& caption, int highlight) {
   const mjModel* m = loaded_->model.get();
   const std::vector<bool> shown = view.options.shownBodies(m);
   mjvOption option;
   view.options.apply(&option, scene_.flags);
+  mjvPerturb selection;
+  mjv_defaultPerturb(&selection);
+  selection.select = highlight;
   engine::guarded("preparing the picture", [&] {
     // MuJoCo centres endless planes on the camera that the scene had before
     mjv_updateCamera(m, data, &placement.camera, &scene_);
-    mjv_updateScene(m, data, &option, nullptr, &placement.camera, mjCAT_ALL, &scene_);
+    mjv_updateScene(m, data, &option, &selection, &placement.camera, mjCAT_ALL, &scene_);
   });
   hideBodies(m, shown, &scene_);
   if (placement.orthographicHalfHeight > 0) {
@@ -109,6 +112,21 @@ void SceneRenderer::render(mjData* data, const View& view, Placement placement, 
     mjr_render(area, &scene_, &context_);
     if (text) mjr_overlay(mjFONT_NORMAL, mjGRID_TOPLEFT, area, text, nullptr, &context_);
   });
+}
+
+int SceneRenderer::bodyAt(const mjData* data, const View& view, double aspect, double x,
+                          double y) const {
+  const mjModel* m = loaded_->model.get();
+  mjvOption option;
+  mjtByte flags[mjNRNDFLAG];
+  view.options.apply(&option, flags);
+  int body = 0;
+  engine::guarded("finding the part", [&] {
+    mjtNum point[3];
+    int geom = -1, flex = -1, skin = -1;
+    body = mjv_select(m, data, &option, aspect, x, y, &scene_, point, &geom, &flex, &skin);
+  });
+  return body > 0 && view.options.shownBodies(m)[body] ? body : 0;
 }
 
 Image SceneRenderer::read(const mjrRect& area) {

@@ -10,6 +10,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <nlohmann/json.hpp>
 
@@ -64,6 +65,33 @@ class ViewerModel : public SessionObserver {
   // The newest messages of the engine and of model_check.
   const std::deque<LogMessage>& messages();
 
+  // Every file of the project, relative to it; hidden ones are left out.
+  const std::vector<std::string>& files() const { return files_; }
+
+  // The file in the source panel: the one the agent wrote last, or the one the
+  // person chose.
+  struct Source {
+    std::string path;
+    std::vector<std::string> lines;
+    int firstMarked = 0, lastMarked = -1;  // 1-based; what the agent changed
+    int scrollTo = 0;                      // a line to show, once
+    std::string problem;                   // why it cannot be shown
+  };
+  Source& source() { return source_; }
+  void showSource(const std::string& path, int line = 0);
+
+  // model_tree of the model on screen.
+  const nlohmann::json& tree() const { return tree_; }
+  // The part that the person chose: its type and name, or empty.
+  struct Selection {
+    std::string type, name;
+    nlohmann::json properties;
+    int body = 0;  // to highlight
+  };
+  const std::optional<Selection>& selection() const { return selection_; }
+  void select(const std::string& type, const std::string& name);
+  void deselect() { selection_.reset(); }
+
   // While paused every tool call fails, except those that only tell the state.
   bool paused = false;
   std::optional<std::string> refusal(const std::string& tool) const;
@@ -83,12 +111,17 @@ class ViewerModel : public SessionObserver {
   static constexpr size_t kMostEntries = 1000;
 
   History& historyOf(const EngineSession* session);
+  void listFiles();
   void show(const std::shared_ptr<const engine::Compiled>& compiled);
 
   EngineSession* session_ = nullptr;
   std::shared_ptr<const engine::Compiled> compiled_;
   engine::DataPtr data_;
   std::optional<Placement> ownCamera_;
+  std::vector<std::string> files_;
+  Source source_;
+  nlohmann::json tree_;
+  std::optional<Selection> selection_;
   std::string running_;
   std::map<std::string, History> histories_;  // by project folder; "" before one is open
   std::deque<LogMessage> messages_;

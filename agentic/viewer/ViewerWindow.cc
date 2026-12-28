@@ -14,6 +14,7 @@
 #include <stdexcept>
 #include <string>
 
+#include "agentic/engine/ModelInfo.h"
 #include "agentic/view/CaptureEngine.h"
 
 namespace mcp {
@@ -127,6 +128,7 @@ void ViewerWindow::draw() {
   drawScene(mjrRect{pixels(free[0]), pixels(viewport->Size.y - free[1] - free[3]), pixels(free[2]),
                     pixels(free[3])});
   moveCamera(free);
+  places_.set("view", free);
 
   ImGui::SetNextWindowPos({viewport->Pos.x, viewport->Pos.y + height});
   ImGui::SetNextWindowSize({width, bar});
@@ -156,7 +158,8 @@ void ViewerWindow::drawScene(const mjrRect& area) {
                  ? *model_.ownCamera()
                  : placeCamera(m, shownBounds(m, model_.data(), view), view,
                                static_cast<double>(area.width) / std::max(1, area.height));
-    renderer_->render(model_.data(), view, shown_, area);
+    renderer_->render(model_.data(), view, shown_, area, "",
+                      model_.selection() ? model_.selection()->body : 0);
     problem_.clear();
   } catch (const std::exception& e) {
     // for example a body to show that this model does not have
@@ -169,6 +172,19 @@ void ViewerWindow::moveCamera(const std::array<float, 4>& area) {
   const ImGuiIO& io = ImGui::GetIO();
   const float width = area[2], height = area[3];
   if (io.WantCaptureMouse || !model_.compiled() || width < 1 || height < 1) return;
+  constexpr float kClick = 4;  // points that the mouse may move in a click
+  if (ImGui::IsMouseReleased(ImGuiMouseButton_Left) &&
+      io.MouseDragMaxDistanceSqr[0] < kClick * kClick) {
+    const int body = renderer_->bodyAt(model_.data(), model_.view(), width / height,
+                                       (io.MousePos.x - area[0]) / width,
+                                       1 - (io.MousePos.y - area[1]) / height);
+    if (body) {
+      model_.select("body", engine::nameOf(model_.compiled()->model.get(), mjOBJ_BODY, body));
+    } else {
+      model_.deselect();
+    }
+    return;
+  }
   int action = mjMOUSE_NONE;
   double nearer = 1;  // factor for the distance
   if (io.MouseWheel != 0) {

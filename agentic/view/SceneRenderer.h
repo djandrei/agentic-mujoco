@@ -39,9 +39,12 @@ class SceneRenderer {
   void unload();
 
   // `data` belongs to the loaded model, or to a copy of it. `caption` is written
-  // in the top left corner.
+  // in the top left corner. The body `highlight` glows.
   void render(mjData* data, const View& view, Placement placement, const mjrRect& area,
-              const std::string& caption = "");
+              const std::string& caption = "", int highlight = 0);
+  // The body at a place in the picture last rendered, both from 0 to 1 and from
+  // the bottom left; 0 when there is none.
+  int bodyAt(const mjData* data, const View& view, double aspect, double x, double y) const;
 
   // Makes the offscreen buffer at least this large.
   void reserve(int width, int height);

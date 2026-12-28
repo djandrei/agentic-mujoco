@@ -3,6 +3,7 @@
 
 #include "agentic/viewer/ViewerModel.h"
 
+#include <algorithm>
 #include <ctime>
 #include <filesystem>
 #include <memory>
@@ -56,10 +57,15 @@ void ViewerModel::follow(EngineSession* session) {
   compiled_.reset();
   data_.reset();
   ownCamera_.reset();
+  source_ = Source();
+  tree_ = nullptr;
+  selection_.reset();
+  listFiles();
   if (!session) return;
   // Compiled here and not by the session, which must not notice the viewer.
   const Project& project = session->project();
   if (!std::filesystem::exists(project.mainPath())) return;
+  showSource(project.mainFile());
   try {
     show(std::make_shared<const engine::Compiled>(
         engine::compileModel(project, project.mainFile())));
@@ -75,6 +81,63 @@ void ViewerModel::show(const std::shared_ptr<const engine::Compiled>& compiled) 
   engine::setPose(compiled->model.get(), data.get(), nullptr);
   compiled_ = compiled;
   data_ = std::move(data);
+  constexpr int kMostBodies = 2000;
+  tree_ = engine::treeJson(*compiled, 0, kMostBodies);
+  if (selection_) {
+    // the same part of the new model, if it is still there
+    const Selection before = *selection_;
+    selection_.reset();
+    select(before.type, before.name);
+  }
+}
+
+void ViewerModel::listFiles() {
+  constexpr size_t kMostFiles = 5000;
+  files_.clear();
+  if (!session_) return;
+  const auto root = session_->project().root();
+  std::error_code error;
+  std::filesystem::recursive_directory_iterator at(
+      root, std::filesystem::directory_options::skip_permission_denied, error);
+  for (; !error && at != std::filesystem::recursive_directory_iterator(); at.increment(error)) {
+    if (at->path().filename().string().starts_with('.')) {
+      at.disable_recursion_pending();
+    } else if (at->is_regular_file(error) && files_.size() < kMostFiles) {
+      files_.push_back(at->path().lexically_relative(root).generic_string());
+    }
+  }
+  std::sort(files_.begin(), files_.end());
+}
+
+void ViewerModel::showSource(const std::string& path, int line) {
+  if (path != source_.path || line == 0) {
+    source_ = Source();
+    source_.path = path;
+    try {
+      const std::string content = session_->files().read(path).content;
+      if (content.find('\0') != std::string::npos) throw ToolError("This is not a text file.");
+      source_.lines = splitLines(content);
+    } catch (const std::exception& e) {
+      source_.problem = e.what();
+    }
+  }
+  source_.scrollTo = line;
+}
+
+void ViewerModel::select(const std::string& type, const std::string& name) {
+  if (!compiled_) return;
+  const mjModel* m = compiled_->model.get();
+  try {
+    Selection chosen{type, name, engine::elementJson(*compiled_, type, name), 0};
+    const int id = engine::findId(m, engine::objectType(type), name);
+    if (type == "body") chosen.body = id;
+    if (type == "joint") chosen.body = m->jnt_bodyid[id];
+    if (type == "geom") chosen.body = m->geom_bodyid[id];
+    if (type == "site") chosen.body = m->site_bodyid[id];
+    selection_ = std::move(chosen);
+  } catch (const ToolError&) {
+    selection_.reset();  // it is not in this model
+  }
 }
 
 void ViewerModel::modelUsed(EngineSession& session,
@@ -101,6 +164,18 @@ void ViewerModel::filesChanged(EngineSession& session, const Change& change,
   auto& changes = historyOf(&session).changes;
   changes.push_back({change, content ? content->hunk : std::nullopt});
   trim(&changes, kMostEntries);
+  if (&session != session_) return;
+  listFiles();
+  if (content) {
+    showSource(change.path);
+    if (content->hunk && !content->created) {
+      source_.firstMarked = static_cast<int>(content->hunk->startLine);
+      source_.lastMarked = source_.firstMarked + static_cast<int>(content->hunk->added.size()) - 1;
+      source_.scrollTo = source_.firstMarked;
+    }
+  } else if (change.path == source_.path) {
+    showSource(change.path);
+  }
 }
 
 void ViewerModel::callFinished(const std::string& tool, const nlohmann::json& arguments,
@@ -147,6 +222,18 @@ nlohmann::json ViewerModel::toJson() {
                       {"elevation", engine::number(camera.elevation)},
                       {"distance", engine::number(camera.distance)},
                       {"lookat", engine::numbers(camera.lookat, 3)}};
+  }
+  j["files"] = files_;
+  j["source"] = {{"path", source_.path},
+                 {"lines", source_.lines.size()},
+                 {"marked", {source_.firstMarked, source_.lastMarked}},
+                 {"problem", source_.problem}};
+  j["selection"] = nullptr;
+  if (selection_) {
+    j["selection"] = {{"type", selection_->type},
+                      {"name", selection_->name},
+                      {"body", selection_->body},
+                      {"properties", selection_->properties}};
   }
   j["paused"] = paused;
   j["calls"] = nlohmann::json::array();

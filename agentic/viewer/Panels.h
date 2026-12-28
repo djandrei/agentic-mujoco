@@ -19,6 +19,13 @@ class Panels {
 
  private:
   void arrange(unsigned dock, float width, float height);
+  void files();
+  void source();
+  void modelTree();
+  void body(const nlohmann::json& body);
+  // A line for a part in the model tree; returns whether it was clicked.
+  bool part(const std::string& type, const std::string& name, const std::string& detail);
+  void properties();
   void activity();
   void changes();
   void messages();
@@ -26,6 +33,7 @@ class Panels {
   ViewerModel& model_;
   Places& places_;
   bool arranged_ = false;
+  std::map<std::string, std::vector<size_t>> children_;  // of the tree being drawn
 };
 
 }  // namespace mcp

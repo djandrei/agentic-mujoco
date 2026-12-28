@@ -104,6 +104,36 @@ def check_following(viewer):
     assert "lost" not in client.call("file_read", path="main.xml")["content"]
 
 
+def check_choosing(viewer):
+    """Looking at files and parts is the person's own business."""
+    client = viewer.client
+    client.call("file_write", path="notes.txt", content="one\ntwo\nthree\n")
+    client.call("file_write", path="notes.txt", edits=[{"old": "two", "new": "2"}])
+    state = viewer.state()
+    assert state["source"]["path"] == "notes.txt" and state["source"]["marked"] == [2, 2], state
+    for path in ("a/b/deep.txt", "a/near.txt", "libraries/arm/arm.xml", "zoo/last.txt"):
+        client.call("file_write", path=path, content="x")
+    places = viewer.state()["places"]
+    assert {"file:a/b/deep.txt", "file:a/near.txt", "file:zoo/last.txt"} <= set(places), places
+    assert "file:libraries/arm/arm.xml" not in places, "libraries start folded"
+    status, before = client.call("status"), picture(client)
+    changes = client.call("changes_get")
+    state = viewer.click("file:main.xml")
+    assert state["source"]["path"] == "main.xml" and state["source"]["lines"] > 5, state["source"]
+    state = viewer.click("joint:hinge")
+    assert state["selection"]["properties"]["properties"]["damping"] == 0.01, state["selection"]
+    viewer.save_screenshot("viewer-selection.png")
+    viewer.click("Show source")
+    x, y, width, height = state["places"]["view"]
+    middle = {"move": [x + width / 2, y + height / 2]}
+    state = viewer.state({"move": [x + 5, y + 5]}, {"down": 0}, {"up": 0})
+    assert state["selection"] is None, state["selection"]
+    state = viewer.state(middle, {"down": 0}, {"up": 0})
+    assert state["selection"]["name"] == "arm", state["selection"]
+    assert client.call("status") == status and picture(client) == before
+    assert client.call("changes_get") == changes
+
+
 with virtual_display() as env:
     env["AGENTIC_TEST_HOOKS"] = "1"
     with tempfile.TemporaryDirectory() as project:
@@ -121,6 +151,7 @@ with virtual_display() as env:
         viewer = Viewer(project, env)
         check_view(viewer)
         check_following(viewer)
+        check_choosing(viewer)
         code, seconds = viewer.server.stop()
         assert code == 0 and seconds < 5, (code, seconds, viewer.server.stderr())
         print("ok view")
