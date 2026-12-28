@@ -27,7 +27,9 @@ constexpr int kMostPoses = 100000;
 ToolResult checkClearance(EngineSession& session, const json& a) {
   const bool overRun = a.value("lastRun", false);
   if (overRun && (a.contains("ranges") || a.contains("pose") || a.contains("file"))) {
-    throw ToolError("`lastRun` looks at the whole last run; leave out file, pose and ranges");
+    throw ToolError(
+        "`lastRun` uses the model and the motion of the last run: send only `a`, `b`, `minimumM` "
+        "and `lastRun`");
   }
   if (a.contains("ranges")) {
     double poses = 1;

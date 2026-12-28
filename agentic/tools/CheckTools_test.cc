@@ -120,6 +120,10 @@ TEST_F(CheckToolsTest, Clearance) {
   EXPECT_NEAR(run["distanceM"], 0.3, 1e-6);
   EXPECT_NEAR(run["at"]["timeS"], 1, 1e-6);
   expectAssumptions(run);
+  // the run has its own model; the refusal says what to send instead
+  EXPECT_THAT(
+      failure("check_clearance", {{"a", {"cart"}}, {"lastRun", true}, {"file", "main.xml"}}),
+      HasSubstr("send only `a`, `b`, `minimumM` and `lastRun`"));
 }
 
 TEST_F(CheckToolsTest, BoxTipsWhereGeometrySays) {
