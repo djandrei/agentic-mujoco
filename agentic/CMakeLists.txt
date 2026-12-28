@@ -14,6 +14,7 @@ include(third_party_deps/dear_imgui)
 find_package(Threads REQUIRED)
 find_package(Boost 1.74 REQUIRED)
 find_package(OpenSSL REQUIRED)
+find_package(Python3 3.8 COMPONENTS Interpreter REQUIRED)  # makes the built-in manual
 
 FetchContent_Declare(
   agentic_nlohmann_json
@@ -78,6 +79,27 @@ endfunction()
 
 add_library(agentic_core STATIC ${AGENTIC_SOURCES})
 agentic_embed(menagerie ${CMAKE_CURRENT_SOURCE_DIR}/library/menagerie.json)
+
+# The manual is made from MuJoCo's documentation, so that it fits the version.
+set(AGENTIC_MANUAL ${CMAKE_CURRENT_BINARY_DIR}/generated/manual.json)
+file(GLOB AGENTIC_MANUAL_SOURCES CONFIGURE_DEPENDS
+     ${PROJECT_SOURCE_DIR}/doc/*.rst ${PROJECT_SOURCE_DIR}/doc/computation/*.rst
+     ${PROJECT_SOURCE_DIR}/doc/programming/*.rst
+)
+add_custom_command(
+  OUTPUT ${AGENTIC_MANUAL}
+  COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/docs/make_manual.py
+          ${PROJECT_SOURCE_DIR} ${AGENTIC_MANUAL}
+  DEPENDS docs/make_manual.py ${AGENTIC_MANUAL_SOURCES} ${PROJECT_SOURCE_DIR}/src/xml/mjcf.schema
+          ${PROJECT_SOURCE_DIR}/doc/generate/mjcf_schema.py
+  VERBATIM
+)
+agentic_embed(manual ${AGENTIC_MANUAL})
+agentic_embed(guideFirstRobot ${CMAKE_CURRENT_SOURCE_DIR}/docs/guides/first-robot.md)
+agentic_embed(guideChoosingMotors ${CMAKE_CURRENT_SOURCE_DIR}/docs/guides/choosing-motors.md)
+agentic_embed(guideFixingInstability ${CMAKE_CURRENT_SOURCE_DIR}/docs/guides/fixing-instability.md)
+agentic_embed(guideCadParts ${CMAKE_CURRENT_SOURCE_DIR}/docs/guides/cad-parts.md)
+agentic_embed(guideBalancing ${CMAKE_CURRENT_SOURCE_DIR}/docs/guides/balancing.md)
 target_compile_features(agentic_core PUBLIC cxx_std_20)
 target_include_directories(
   agentic_core PUBLIC ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/generated

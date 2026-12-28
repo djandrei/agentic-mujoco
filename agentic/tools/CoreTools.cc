@@ -23,10 +23,17 @@ namespace mcp {
 std::string serverInstructions() {
   return "Agentic-MuJoCo gives you control of the MuJoCo physics engine, to design and test robots "
          "and mechanisms. Work happens in a project: a folder opened with project_open, whose "
-         "main model is main.xml unless project_set changes it. Models are ordinary MJCF files. "
+         "main model is main.xml unless project_set changes it. Models are ordinary MJCF files, "
+         "in metres, kilograms and seconds; angles in them are degrees unless the compiler element "
+         "says angle=\"radian\", while the tools take and give radians.\n"
+         "A usual round: write the model with file_write, model_check it, view_capture it, sim_run "
+         "it with controllers, then read sim_plot, sim_data and view_sequence. Change numbers with "
+         "model_set. check_torque, check_reach, check_clearance and check_stability answer design "
+         "questions, design_sweep compares variants, and library_install brings in real robots. "
+         "docs_page guide/first-robot shows a complete example; docs_element describes any MJCF "
+         "element.\n"
          "All paths are relative to the project and must stay inside it. Files on disk are the "
-         "truth: write them with file_write, passing baseVersion from file_read to notice changes "
-         "made meanwhile.";
+         "truth: pass baseVersion from file_read to file_write to notice changes made meanwhile.";
 }
 
 namespace {

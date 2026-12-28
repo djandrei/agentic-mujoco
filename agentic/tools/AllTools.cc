@@ -5,6 +5,7 @@
 
 #include "agentic/tools/CheckTools.h"
 #include "agentic/tools/CoreTools.h"
+#include "agentic/tools/DocsTools.h"
 #include "agentic/tools/EditTools.h"
 #include "agentic/tools/FileTools.h"
 #include "agentic/tools/LibraryTools.h"
@@ -14,8 +15,8 @@
 
 namespace mcp {
 
-void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/,
-                      PromptRegistry& /*prompts*/, SessionManager& sessions) {
+void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/, PromptRegistry& prompts,
+                      SessionManager& sessions) {
   registerCoreTools(tools, sessions);
   registerFileTools(tools, sessions);
   registerModelTools(tools, sessions);
@@ -24,6 +25,7 @@ void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/,
   registerSimTools(tools, sessions);
   registerCheckTools(tools, sessions);
   registerLibraryTools(tools, sessions);
+  registerDocsTools(tools, prompts);
 }
 
 }  // namespace mcp
