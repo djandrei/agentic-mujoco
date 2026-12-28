@@ -93,7 +93,7 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y ninja-build libboost-dev libssl-dev xvfb xauth \
           libegl1 libgl1 libopengl0 libegl-mesa0 libgl1-mesa-dri \
-          libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
+          libgl-dev libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxi-dev \
           libwayland-dev libxkbcommon-dev
 
     - name: Build and test from the tarball alone
