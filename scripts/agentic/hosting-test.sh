@@ -8,7 +8,7 @@
 # processes. The tests bring their own servers, for downloads too.
 #
 # With RUNSC=/path/to/runsc the container runs under gVisor, without a change to
-# Docker's settings.
+# Docker's settings, but also without the limits of processor, memory and processes.
 #
 # Usage: scripts/agentic/hosting-test.sh APPIMAGE
 set -euo pipefail
@@ -45,6 +45,8 @@ else
   container="$(docker create "$IMAGE")"
   docker export "$container" | tar -x -C "$WORK/bundle/rootfs" --exclude='dev/*'
   docker rm "$container" > /dev/null
+  # Docker adds this file when a container starts
+  echo "127.0.0.1 localhost" > "$WORK/bundle/rootfs/etc/hosts"
   mkdir -p "$WORK/bundle/rootfs/app" "$WORK/bundle/rootfs/src"
   # no user mapping but the caller's own, so the user is 0 inside
   TESTS="$TESTS" APP="$WORK/squashfs-root" SOURCE="$SOURCE" python3 - > "$WORK/bundle/config.json" << 'CONFIG_END'
@@ -69,6 +71,7 @@ print(json.dumps({
     "linux": {"namespaces": [{"type": kind} for kind in ("pid", "ipc", "uts", "mount", "network")]},
 }))
 CONFIG_END
-  "$RUNSC" --rootless --network=none --root "$WORK/state" run --bundle "$WORK/bundle" "hosting-$$"
+  # an ordinary user may not set up the limits of processor and memory
+  "$RUNSC" --rootless --ignore-cgroups --network=none --root "$WORK/state" run --bundle "$WORK/bundle" "hosting-$$"
 fi
 echo "hosting test OK"
