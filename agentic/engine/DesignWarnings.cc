@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "agentic/engine/MeshInfo.h"
 #include "agentic/engine/ModelInfo.h"
 
 namespace mcp::engine {
@@ -40,6 +41,7 @@ class Checker {
     checkOverlaps();
     checkJoints();
     checkMeshes();
+    checkMeshMasses();
     checkMotors();
     return std::move(found_);
   }
@@ -163,6 +165,32 @@ class Checker {
     }
   }
 
+  // MuJoCo's default way to weigh a mesh is exact for convex shapes only.
+  void checkMeshMasses() {
+    mjSpec* spec = compiled_.spec.get();
+    std::vector<bool> reported(m_->nmesh, false);
+    for (mjsElement* e = mjs_firstElement(spec, mjOBJ_GEOM); e; e = mjs_nextElement(spec, e)) {
+      const int id = mjs_getId(e);
+      const mjsGeom* geom = mjs_asGeom(e);
+      if (id < 0 || id >= m_->ngeom || m_->geom_type[id] != mjGEOM_MESH) continue;
+      const int mesh = m_->geom_dataid[id], body = m_->geom_bodyid[id];
+      if (reported[mesh] || !m_->body_weldid[body]) continue;  // fixed parts need no mass
+      if (!std::isnan(geom->mass) || geom->density == 0) continue;
+      if (mjs_getParent(e)->explicitinertial) continue;
+      const mjsElement* asset =
+          mjs_findElement(spec, mjOBJ_MESH, nameOf(m_, mjOBJ_MESH, mesh).c_str());
+      if (!asset) continue;
+      const mjtMeshInertia way = mjs_asMesh(const_cast<mjsElement*>(asset))->inertia;
+      if (way != mjMESH_INERTIA_LEGACY && way != mjMESH_INERTIA_CONVEX) continue;
+      const json shape = meshJson(m_, mesh);
+      if (shape.value("hullFilledPercent", 100.0) > 95) continue;
+      reported[mesh] = true;
+      warn("mesh-mass", mjOBJ_MESH, mesh,
+           "is not convex, so MuJoCo's default overestimates its mass; set inertia=\"exact\" on "
+           "the mesh");
+    }
+  }
+
   // Compares the strongest pull of gravity, over the range of the joint with
   // the others in their initial pose, with what the actuator can deliver.
   void checkMotors() {
@@ -236,7 +264,7 @@ class Checker {
 const std::vector<std::string>& designWarningCodes() {
   static const std::vector<std::string> kCodes{
       "mass-implausible", "inertia-implausible", "overlap-at-start", "joint-no-limit",
-      "joint-no-damping", "mesh-units",          "motor-too-weak"};
+      "joint-no-damping", "mesh-units",          "mesh-mass",        "motor-too-weak"};
   return kCodes;
 }
 

@@ -100,6 +100,8 @@ std::string encode(const std::string& value, char quote) {
       out += "&lt;";
     } else if (c == quote) {
       out += quote == '"' ? "&quot;" : "&apos;";
+    } else if (static_cast<unsigned char>(c) < ' ') {
+      out += "&#" + std::to_string(static_cast<int>(c)) + ";";  // keep line numbers as they are
     } else {
       out += c;
     }

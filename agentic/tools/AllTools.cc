@@ -4,6 +4,7 @@
 #include "agentic/tools/AllTools.h"
 
 #include "agentic/tools/CoreTools.h"
+#include "agentic/tools/EditTools.h"
 #include "agentic/tools/FileTools.h"
 #include "agentic/tools/ModelTools.h"
 #include "agentic/tools/ViewTools.h"
@@ -15,6 +16,7 @@ void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/,
   registerCoreTools(tools, sessions);
   registerFileTools(tools, sessions);
   registerModelTools(tools, sessions);
+  registerEditTools(tools, sessions);
   registerViewTools(tools, sessions);
 }
 

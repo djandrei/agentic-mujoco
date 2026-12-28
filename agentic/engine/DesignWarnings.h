@@ -20,6 +20,7 @@ namespace mcp::engine {
 //   joint-no-limit       a slide, or a position-controlled hinge, without range
 //   joint-no-damping     a driven joint with nothing that takes energy out
 //   mesh-units           a mesh that is probably in millimetres
+//   mesh-mass            a hollow part weighed as if it were nearly solid
 //   motor-too-weak       an actuator that cannot hold its own arm up
 const std::vector<std::string>& designWarningCodes();
 std::vector<LogMessage> designWarnings(const Compiled& compiled);
