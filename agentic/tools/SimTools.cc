@@ -23,10 +23,6 @@
 
 namespace mcp {
 
-namespace {
-
-const std::string kRunFile = "Model file. Default: the project's main model.";
-
 json velocitySchema() {
   return json{{"type", "object"},
               {"description",
@@ -34,6 +30,10 @@ json velocitySchema() {
                "ball, 6 for a free joint (linear, then angular)."},
               {"additionalProperties", {{"type", json::array({"number", "array"})}}}};
 }
+
+namespace {
+
+const std::string kRunFile = "Model file. Default: the project's main model.";
 
 json startSchema() {
   json schema = engine::poseSchema(

@@ -21,4 +21,5 @@ agentic_e2e(tool-list list_tools.py ${PROJECT_SOURCE_DIR}/doc/agentic/tools.md -
 agentic_e2e(view view_check.py)
 agentic_e2e(edit edit_check.py)
 agentic_e2e(sim sim_check.py)
+agentic_e2e(design design_check.py)
 agentic_e2e(viewer viewer_check.py)

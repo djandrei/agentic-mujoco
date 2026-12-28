@@ -24,6 +24,9 @@ Moment momentOf(EngineSession& session, const json& arguments);
 // poseSchema() with runTimeS.
 json momentSchema(const std::string& description);
 
+// Starting speeds by joint, as setVelocity() takes them.
+json velocitySchema();
+
 // The last run. Throws ToolError when there is none.
 std::shared_ptr<const engine::Run> lastRun(EngineSession& session);
 // The controllers of a call: from `controllers`, `controllersFile` or both.
