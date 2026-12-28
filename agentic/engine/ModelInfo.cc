@@ -45,7 +45,7 @@ int countOf(const mjModel* m, int type) {
     case mjOBJ_SITE:
       return m->nsite;
     case mjOBJ_ACTUATOR:
-      return m->nu;
+      return m->nactuator;
     case mjOBJ_SENSOR:
       return m->nsensor;
     case mjOBJ_TENDON:
@@ -125,8 +125,8 @@ json actuatorSummary(const mjModel* m, int id) {
   } else if (type == mjTRN_BODY) {
     j["target"] = nameOf(m, mjOBJ_BODY, target);
   }
-  if (m->actuator_ctrllimited[id]) {
-    j["ctrlRange"] = numbers(m->actuator_ctrlrange + 2 * id, 2);
+  if (m->actuator_ctrllimited[m->actuator_ctrladr[id]]) {
+    j["ctrlRange"] = numbers(m->actuator_ctrlrange + 2 * m->actuator_ctrladr[id], 2);
   }
   if (m->actuator_forcelimited[id]) {
     j["forceRange"] = numbers(m->actuator_forcerange + 2 * id, 2);
@@ -311,6 +311,12 @@ void Bounds::add(const double point[3]) {
   empty = false;
 }
 
+void Bounds::add(const Bounds& other) {
+  if (other.empty) return;
+  add(other.min.data());
+  add(other.max.data());
+}
+
 json Bounds::toJson() const {
   if (empty) return nullptr;
   json j;
@@ -375,10 +381,7 @@ Bounds bodyBounds(const mjModel* m, const mjData* d, int body, bool subtree) {
   for (int i = 0; i < m->ngeom; ++i) {
     const int owner = m->geom_bodyid[i];
     if (owner != body && !(subtree && inSubtree(m, owner, body))) continue;
-    const Bounds geom = geomBounds(m, d, i);
-    if (geom.empty) continue;
-    bounds.add(geom.min.data());
-    bounds.add(geom.max.data());
+    bounds.add(geomBounds(m, d, i));
   }
   return bounds;
 }
@@ -496,7 +499,7 @@ json treeJson(const Compiled& compiled, int root, int maxBodies) {
   if (left) result["bodiesLeftOut"] = left;
   if (root == 0) {
     json actuators = json::array();
-    for (int i = 0; i < m->nu; ++i) actuators.push_back(actuatorSummary(m, i));
+    for (int i = 0; i < m->nactuator; ++i) actuators.push_back(actuatorSummary(m, i));
     result["actuators"] = actuators;
     result["sensors"] = names(m, mjOBJ_SENSOR, 0, m->nsensor);
     result["tendons"] = names(m, mjOBJ_TENDON, 0, m->ntendon);
@@ -543,7 +546,7 @@ json elementJson(const Compiled& compiled, const std::string& type, const std::s
         p["actuatorForceRange"] = numbers(m->jnt_actfrcrange + 2 * id, 2);
       }
       json drivers = json::array();
-      for (int i = 0; i < m->nu; ++i) {
+      for (int i = 0; i < m->nactuator; ++i) {
         if (m->actuator_trntype[i] == mjTRN_JOINT && m->actuator_trnid[2 * i] == id) {
           drivers.push_back(nameOf(m, mjOBJ_ACTUATOR, i));
         }
@@ -573,7 +576,7 @@ json elementJson(const Compiled& compiled, const std::string& type, const std::s
     case mjOBJ_ACTUATOR:
       p = actuatorSummary(m, id);
       p.erase("name");
-      p["gear"] = numbers(m->actuator_gear + 6 * id, 6);
+      p["gear"] = numbers(m->actuator_gear + 6 * m->actuator_outadr[id], 6);
       p["gainParameters"] = numbers(m->actuator_gainprm + mjNGAIN * id, 3);
       p["biasParameters"] = numbers(m->actuator_biasprm + mjNBIAS * id, 3);
       break;

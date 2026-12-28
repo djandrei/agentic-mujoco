@@ -3,7 +3,13 @@
 
 #pragma once
 
+#include <mujoco/mujoco.h>
+
 namespace mcp {
+
+namespace engine {
+struct Run;
+}
 
 class EngineSession;
 struct Change;
@@ -20,6 +26,11 @@ class SessionObserver {
   // was written.
   virtual void filesChanged(EngineSession& /*session*/, const Change& /*change*/,
                             const FileChange* /*content*/) {}
+  // About every 30 ms while a simulation runs, with its current state.
+  virtual void runAdvanced(EngineSession& /*session*/, const engine::Run& /*run*/,
+                           const mjData* /*data*/) {}
+  // session.run() is new.
+  virtual void runFinished(EngineSession& /*session*/) {}
 };
 
 }  // namespace mcp

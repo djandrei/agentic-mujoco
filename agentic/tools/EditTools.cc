@@ -14,6 +14,7 @@
 #include "agentic/engine/ModelInfo.h"
 #include "agentic/engine/SourceEdit.h"
 #include "agentic/engine/UrdfImport.h"
+#include "agentic/tools/Saving.h"
 #include "agentic/tools/ToolArgs.h"
 
 namespace mcp {
@@ -87,12 +88,6 @@ ToolResult meshInfo(EngineSession& session, const json& a) {
   return ToolResult::data(info);
 }
 
-void refuseReplacing(EngineSession& session, const std::string& path, bool replace) {
-  if (!replace && session.files().currentVersion(path)) {
-    throw ToolError("'" + path + "' exists; pass replace: true to overwrite it");
-  }
-}
-
 ToolResult urdfImport(EngineSession& session, const json& a) {
   const std::string from = a["path"].get<std::string>();
   const std::string to =
@@ -107,13 +102,6 @@ ToolResult urdfImport(EngineSession& session, const json& a) {
               {"bodies", m->nbody - 1}, {"joints", m->njnt},
               {"geoms", m->ngeom},      {"totalMassKg", engine::number(m->body_subtreemass[0])}};
   return ToolResult::data(report);
-}
-
-std::string csvText(const std::string& text) {
-  if (text.find_first_of(",\"\n") == std::string::npos) return text;
-  std::string quoted = "\"";
-  for (char c : text) quoted += c == '"' ? "\"\"" : std::string(1, c);
-  return quoted + "\"";
 }
 
 std::string massTable(const mjModel* m) {

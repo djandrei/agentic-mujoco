@@ -108,25 +108,45 @@ void CaptureEngine::load(const std::shared_ptr<const engine::Compiled>& compiled
   loaded_ = compiled;
 }
 
+void CaptureEngine::resize(int width, int height) {
+  if (context_.offWidth >= width && context_.offHeight >= height) return;
+  engine::guarded("preparing the picture", [&] {
+    mjr_resizeOffscreen(std::max(width, context_.offWidth), std::max(height, context_.offHeight),
+                        &context_);
+    mjr_setBuffer(mjFB_OFFSCREEN, &context_);
+  });
+}
+
+Image CaptureEngine::readImage(int width, int height) {
+  Image image{width, height, std::vector<unsigned char>(3 * width * height)};
+  unsigned char* pixels = image.rgb.data();
+  const mjrRect area{0, 0, width, height};
+  engine::guarded("reading the picture", [&] { mjr_readPixels(pixels, nullptr, area, &context_); });
+  if (const int error = mjr_getError()) {
+    throw ToolError("OpenGL error " + std::to_string(error) + " while drawing");
+  }
+  // OpenGL starts at the bottom
+  const size_t row = 3 * static_cast<size_t>(width);
+  for (int y = 0; y < height / 2; ++y) {
+    std::swap_ranges(pixels + y * row, pixels + (y + 1) * row, pixels + (height - 1 - y) * row);
+  }
+  return image;
+}
+
 Image CaptureEngine::draw(const std::shared_ptr<const engine::Compiled>& compiled, mjData* data,
-                          const View& view, int width, int height) {
+                          const View& view, int width, int height,
+                          const std::optional<engine::Bounds>& within, const std::string& caption) {
   const mjModel* m = compiled->model.get();
   const std::vector<bool> shown = view.options.shownBodies(m);
-  Placement placement =
-      placeCamera(m, data, view, static_cast<double>(width) / static_cast<double>(height));
+  Placement placement = placeCamera(m, within ? *within : shownBounds(m, data, view), view,
+                                    static_cast<double>(width) / static_cast<double>(height));
   gl_.makeCurrent();
   load(compiled);
+  resize(width, height);
 
   mjvOption option;
   view.options.apply(&option, scene_.flags);
-  Image image{width, height, std::vector<unsigned char>(3 * width * height)};
-  const mjrRect area{0, 0, width, height};
   engine::guarded("preparing the picture", [&] {
-    if (context_.offWidth < width || context_.offHeight < height) {
-      mjr_resizeOffscreen(std::max(width, context_.offWidth), std::max(height, context_.offHeight),
-                          &context_);
-      mjr_setBuffer(mjFB_OFFSCREEN, &context_);
-    }
     // MuJoCo centres endless planes on the camera that the scene had before
     mjv_updateCamera(m, data, &placement.camera, &scene_);
     mjv_updateScene(m, data, &option, nullptr, &placement.camera, mjCAT_ALL, &scene_);
@@ -138,20 +158,31 @@ Image CaptureEngine::draw(const std::shared_ptr<const engine::Compiled>& compile
       camera.frustum_bottom = -camera.frustum_top;
     }
   }
-  unsigned char* pixels = image.rgb.data();
+  const mjrRect area{0, 0, width, height};
+  const char* text = caption.empty() ? nullptr : caption.c_str();
   engine::guarded("drawing the picture", [&] {
     mjr_render(area, &scene_, &context_);
-    mjr_readPixels(pixels, nullptr, area, &context_);
+    if (text) mjr_overlay(mjFONT_NORMAL, mjGRID_TOPLEFT, area, text, nullptr, &context_);
   });
-  if (const int error = mjr_getError()) {
-    throw ToolError("OpenGL error " + std::to_string(error) + " while drawing");
+  return readImage(width, height);
+}
+
+Image CaptureEngine::drawFigures(const std::shared_ptr<const engine::Compiled>& compiled,
+                                 const std::vector<std::unique_ptr<mjvFigure>>& figures, int width,
+                                 int height) {
+  gl_.makeCurrent();
+  load(compiled);  // for its fonts
+  resize(width, height);
+  const int count = static_cast<int>(figures.size());
+  const mjrRect all{0, 0, width, height};
+  engine::guarded("drawing the plot", [&] { mjr_rectangle(all, 1, 1, 1, 1); });
+  for (int i = 0; i < count; ++i) {
+    const int top = height - height * i / count, bottom = height - height * (i + 1) / count;
+    const mjrRect area{0, bottom, width, top - bottom};
+    mjvFigure* figure = figures[i].get();
+    engine::guarded("drawing the plot", [&] { mjr_figure(area, figure, &context_); });
   }
-  // OpenGL starts at the bottom
-  const size_t row = 3 * static_cast<size_t>(width);
-  for (int y = 0; y < height / 2; ++y) {
-    std::swap_ranges(pixels + y * row, pixels + (y + 1) * row, pixels + (height - 1 - y) * row);
-  }
-  return image;
+  return readImage(width, height);
 }
 
 }  // namespace mcp

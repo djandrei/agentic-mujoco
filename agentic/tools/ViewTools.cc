@@ -5,7 +5,7 @@
 
 #include <string>
 
-#include "agentic/engine/ModelInfo.h"
+#include "agentic/tools/SimTools.h"
 #include "agentic/tools/ToolArgs.h"
 #include "agentic/view/Base64.h"
 #include "agentic/view/CaptureEngine.h"
@@ -20,16 +20,14 @@ json withProject(json properties) {
 }
 
 ToolResult viewCapture(EngineSession& session, const json& a) {
-  const auto compiled = session.model(a.value("file", session.project().mainFile()));
-  const mjModel* m = compiled->model.get();
+  const Moment moment = momentOf(session, a);
   View view = session.view();
   if (a.contains("camera")) view.camera.update(a["camera"]);
   if (a.contains("options")) view.options.update(a["options"]);
-  const auto data = engine::makeData(m);
-  engine::setPose(m, data.get(), a.value("pose", json()));
   const int width = a.value("width", 640), height = a.value("height", 480);
-  const Image image = CaptureEngine::instance().draw(compiled, data.get(), view, width, height);
-  ToolResult result = ToolResult::data(json{{"file", compiled->file},
+  const Image image =
+      CaptureEngine::instance().draw(moment.compiled, moment.data.get(), view, width, height);
+  ToolResult result = ToolResult::data(json{{"file", moment.compiled->file},
                                             {"width", width},
                                             {"height", height},
                                             {"camera", view.camera.toJson()}});
@@ -88,7 +86,7 @@ void registerViewTools(ToolRegistry& tools, SessionManager& sessions) {
       args::object(
           {{"project", args::project()},
            {"file", args::text("Model file. Default: the project's main model.")},
-           {"pose", engine::poseSchema("Pose to draw. Default: the initial pose.")},
+           {"pose", momentSchema("Pose to draw. Default: the initial pose.")},
            {"width", size("Pixels (default 640).")},
            {"height", size("Pixels (default 480).")},
            {"camera", args::describe(args::object(Camera::properties()), "As for camera_set.")},

@@ -129,7 +129,7 @@ class Checker {
       const int type = m_->jnt_type[i];
       if (type != mjJNT_HINGE && type != mjJNT_SLIDE) continue;
       bool driven = false, position = false, damped = false;
-      for (int k = 0; k < m_->nu; ++k) {
+      for (int k = 0; k < m_->nactuator; ++k) {
         if (m_->actuator_trntype[k] != mjTRN_JOINT || m_->actuator_trnid[2 * k] != i) continue;
         driven = true;
         position = position || isPositionControlled(m_, k);
@@ -194,20 +194,21 @@ class Checker {
   // Compares the strongest pull of gravity, over the range of the joint with
   // the others in their initial pose, with what the actuator can deliver.
   void checkMotors() {
-    for (int i = 0; i < m_->nu; ++i) {
+    for (int i = 0; i < m_->nactuator; ++i) {
       if (m_->actuator_trntype[i] != mjTRN_JOINT) continue;
       const int joint = m_->actuator_trnid[2 * i];
       const int type = m_->jnt_type[joint];
       if (type != mjJNT_HINGE && type != mjJNT_SLIDE) continue;
       double strongest = -1;  // unknown
-      const double gear = std::abs(m_->actuator_gear[6 * i]);
+      const double gear = std::abs(m_->actuator_gear[6 * m_->actuator_outadr[i]]);
       if (m_->actuator_forcelimited[i]) {
         const mjtNum* range = m_->actuator_forcerange + 2 * i;
         strongest = gear * std::max(std::abs(range[0]), std::abs(range[1]));
-      } else if (m_->actuator_ctrllimited[i] && m_->actuator_biastype[i] == mjBIAS_NONE &&
+      } else if (m_->actuator_ctrllimited[m_->actuator_ctrladr[i]] &&
+                 m_->actuator_biastype[i] == mjBIAS_NONE &&
                  m_->actuator_gaintype[i] == mjGAIN_FIXED &&
                  m_->actuator_dyntype[i] == mjDYN_NONE) {
-        const mjtNum* range = m_->actuator_ctrlrange + 2 * i;
+        const mjtNum* range = m_->actuator_ctrlrange + 2 * m_->actuator_ctrladr[i];
         strongest = gear * std::abs(m_->actuator_gainprm[mjNGAIN * i]) *
                     std::max(std::abs(range[0]), std::abs(range[1]));
       }

@@ -5,6 +5,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace mcp {
 
@@ -28,6 +29,15 @@ std::shared_ptr<const engine::Compiled> EngineSession::model(const std::string& 
   auto compiled = compile(file);
   if (!compiled->ok()) throw compiled->error();
   return compiled;
+}
+
+void EngineSession::runAdvanced(const engine::Run& run, const mjData* data) {
+  if (observer_) observer_->runAdvanced(*this, run, data);
+}
+
+void EngineSession::setRun(std::shared_ptr<const engine::Run> run) {
+  run_ = std::move(run);
+  if (observer_) observer_->runFinished(*this);
 }
 
 void EngineSession::fileWritten(const FileChange& change) {

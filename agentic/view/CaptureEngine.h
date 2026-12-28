@@ -6,6 +6,7 @@
 #include <mujoco/mujoco.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -38,12 +39,21 @@ class CaptureEngine {
   const GlContext& context() const { return gl_; }
 
   // `compiled` must stay the owner of the model that `data` belongs to.
+  // `within` is the space to fit; by default, what is shown now. `caption` is
+  // written in the top left corner.
   Image draw(const std::shared_ptr<const engine::Compiled>& compiled, mjData* data,
-             const View& view, int width, int height);
+             const View& view, int width, int height,
+             const std::optional<engine::Bounds>& within = std::nullopt,
+             const std::string& caption = "");
+  // Draws figures below each other.
+  Image drawFigures(const std::shared_ptr<const engine::Compiled>& compiled,
+                    const std::vector<std::unique_ptr<mjvFigure>>& figures, int width, int height);
 
  private:
   CaptureEngine() = default;
   void load(const std::shared_ptr<const engine::Compiled>& compiled);
+  void resize(int width, int height);
+  Image readImage(int width, int height);
   void unload();
 
   GlContext gl_;

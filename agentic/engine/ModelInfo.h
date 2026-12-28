@@ -50,6 +50,7 @@ struct Bounds {
   std::array<double, 3> max{};
   bool empty = true;
   void add(const double point[3]);
+  void add(const Bounds& other);
   json toJson() const;  // null when empty
 };
 Bounds geomBounds(const mjModel* m, const mjData* d, int geom);

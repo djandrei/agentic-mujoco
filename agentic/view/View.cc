@@ -179,7 +179,25 @@ std::vector<bool> ViewOptions::shownBodies(const mjModel* m) const {
   return shown;
 }
 
-Placement placeCamera(const mjModel* m, const mjData* d, const View& view, double aspect) {
+engine::Bounds shownBounds(const mjModel* m, const mjData* d, const View& view) {
+  const std::vector<bool> shown = view.options.shownBodies(m);
+  const std::string& fit = view.camera.fitBody;
+  const int root = fit.empty() ? 0 : engine::findId(m, mjOBJ_BODY, fit);
+  const auto& groups = view.options.groups;
+  engine::Bounds bounds;
+  for (int i = 0; i < m->ngeom; ++i) {
+    const int body = m->geom_bodyid[i];
+    if (!shown[body] || !engine::inSubtree(m, body, root) ||
+        std::find(groups.begin(), groups.end(), m->geom_group[i]) == groups.end()) {
+      continue;
+    }
+    bounds.add(engine::geomBounds(m, d, i));
+  }
+  return bounds;
+}
+
+Placement placeCamera(const mjModel* m, const engine::Bounds& bounds, const View& view,
+                      double aspect) {
   const Camera& c = view.camera;
   Placement placement;
   mjvCamera& camera = placement.camera;
@@ -193,22 +211,6 @@ Placement placeCamera(const mjModel* m, const mjData* d, const View& view, doubl
   camera.elevation = c.elevation;
   camera.orthographic = c.orthographic;
 
-  // what has to be in the picture
-  const std::vector<bool> shown = view.options.shownBodies(m);
-  const int root = c.fitBody.empty() ? 0 : engine::findId(m, mjOBJ_BODY, c.fitBody);
-  engine::Bounds bounds;
-  for (int i = 0; i < m->ngeom; ++i) {
-    const int body = m->geom_bodyid[i];
-    const auto& groups = view.options.groups;
-    if (!shown[body] || !engine::inSubtree(m, body, root) ||
-        std::find(groups.begin(), groups.end(), m->geom_group[i]) == groups.end()) {
-      continue;
-    }
-    const auto geom = engine::geomBounds(m, d, i);
-    if (geom.empty) continue;
-    bounds.add(geom.min.data());
-    bounds.add(geom.max.data());
-  }
   double center[3], half[3];
   for (int k = 0; k < 3; ++k) {
     center[k] = bounds.empty ? m->stat.center[k] : (bounds.min[k] + bounds.max[k]) / 2;

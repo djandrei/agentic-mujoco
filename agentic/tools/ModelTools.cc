@@ -13,6 +13,7 @@
 #include "agentic/engine/DesignWarnings.h"
 #include "agentic/engine/ModelInfo.h"
 #include "agentic/tools/Output.h"
+#include "agentic/tools/SimTools.h"
 #include "agentic/tools/ToolArgs.h"
 
 namespace mcp {
@@ -22,9 +23,9 @@ namespace {
 using engine::Compiled;
 
 json counts(const mjModel* m) {
-  return json{{"bodies", m->nbody - 1},   {"joints", m->njnt},     {"geoms", m->ngeom},
-              {"actuators", m->nu},       {"sensors", m->nsensor}, {"tendons", m->ntendon},
-              {"equalities", m->neq},     {"meshes", m->nmesh},    {"keyframes", m->nkey},
+  return json{{"bodies", m->nbody - 1},    {"joints", m->njnt},     {"geoms", m->ngeom},
+              {"actuators", m->nactuator}, {"sensors", m->nsensor}, {"tendons", m->ntendon},
+              {"equalities", m->neq},      {"meshes", m->nmesh},    {"keyframes", m->nkey},
               {"degreesOfFreedom", m->nv}};
 }
 
@@ -73,10 +74,9 @@ ToolResult modelCheck(EngineSession& session, const json& a) {
 }
 
 ToolResult geometryInfo(EngineSession& session, const json& a) {
-  const auto compiled = session.model(a.value("file", session.project().mainFile()));
-  const mjModel* m = compiled->model.get();
-  const auto data = engine::makeData(m);
-  engine::setPose(m, data.get(), a.value("pose", json()));
+  const Moment moment = momentOf(session, a);
+  const auto& [compiled, run, data] = moment;
+  const mjModel* m = moment.model();
   const int root =
       a.contains("body") ? engine::findId(m, mjOBJ_BODY, a["body"].get<std::string>()) : 0;
 
@@ -181,7 +181,7 @@ void registerModelTools(ToolRegistry& tools, SessionManager& sessions) {
           {{"project", args::project()},
            {"file", file},
            {"body", args::text("Measure this body and its children. Default: everything.")},
-           {"pose", engine::poseSchema("Pose to measure in. Default: the initial pose.")},
+           {"pose", momentSchema("Pose to measure in. Default: the initial pose.")},
            {"maxBodies", args::integer("At most this many bodies (default 50).", 1)}}),
       [&sessions](const json& a) { return geometryInfo(sessions.resolve(a), a); }, hints::kReads});
 }

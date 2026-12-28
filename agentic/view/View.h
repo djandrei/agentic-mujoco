@@ -12,6 +12,8 @@
 
 #include <nlohmann/json.hpp>
 
+#include "agentic/engine/ModelInfo.h"
+
 namespace mcp {
 
 // From where a picture is taken. Without a target the camera is placed so that
@@ -71,6 +73,9 @@ struct Placement {
   // Half the height that an orthographic picture shows, in metres; 0 otherwise.
   double orthographicHalfHeight = 0;
 };
-Placement placeCamera(const mjModel* m, const mjData* d, const View& view, double aspect);
+Placement placeCamera(const mjModel* m, const engine::Bounds& shown, const View& view,
+                      double aspect);
+// The space taken by what the view shows, or by the body it is fitted to.
+engine::Bounds shownBounds(const mjModel* m, const mjData* d, const View& view);
 
 }  // namespace mcp
