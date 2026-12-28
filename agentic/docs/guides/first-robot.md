@@ -11,8 +11,9 @@ How to build a robot with these tools, from an empty project to one that moves.
 
 ## The model
 
-Everything is in metres, kilograms, seconds and newtons. **Angles in the file are degrees** unless the
-compiler element says `angle="radian"`; the tools always take and give radians.
+Everything is in metres, kilograms, seconds and newtons. **Orientations and joint ranges in the file are in
+degrees** unless the compiler element says `angle="radian"`. Keyframes and actuator ranges are always in radians,
+and so is everything that the tools take and give.
 
 A body is one rigid part. A joint inside a body lets that body move against the one around it; without a
 joint the two are fixed to each other. Geoms give a body its shape and mass, sites mark points on it.

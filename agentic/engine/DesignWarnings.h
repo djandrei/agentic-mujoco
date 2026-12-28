@@ -22,6 +22,7 @@ namespace mcp::engine {
 //   mesh-units           a mesh that is probably in millimetres
 //   mesh-mass            a hollow part weighed as if it were nearly solid
 //   motor-too-weak       an actuator that cannot hold its own arm up
+//   keyframe-degrees     a keyframe that seems to give a hinge in degrees
 const std::vector<std::string>& designWarningCodes();
 std::vector<LogMessage> designWarnings(const Compiled& compiled);
 

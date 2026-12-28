@@ -77,6 +77,36 @@ TEST_F(ModelTools, CheckWarnsAboutLikelyMistakes) {
       << check.dump(1);
 }
 
+// Keyframes are in radians even where the rest of the file is in degrees.
+TEST_F(ModelTools, CheckWarnsAboutKeyframesInDegrees) {
+  const auto model = [](const std::string& angle, const std::string& range,
+                        const std::string& qpos) {
+    return "<mujoco>\n<compiler angle='" + angle + "'/>\n<worldbody><body>" +
+           "<joint name='slide' type='slide' range='0 50'/>" + "<joint name='swing' axis='0 1 0' " +
+           range + "/>" +
+           "<geom size='0.1'/></body></worldbody>\n<keyframe>\n<key name='release' " + "qpos='" +
+           qpos + "'/></keyframe></mujoco>";
+  };
+  write("main.xml", model("degree", "", "0 10"));
+  const json check = call("model_check");
+  ASSERT_EQ(codes(check), std::set<std::string>{"keyframe-degrees"}) << check.dump(1);
+  EXPECT_EQ(check["warnings"][0]["line"], 5);
+  const std::string text = check["warnings"][0]["text"];
+  EXPECT_THAT(text, HasSubstr("release"));
+  EXPECT_THAT(text, HasSubstr("swing"));
+  EXPECT_THAT(text, HasSubstr("10 degrees are 0.175 rad"));
+  EXPECT_EQ(call("model_check", {{"ignore", {"keyframe-degrees"}}})["warnings"].size(), 0u);
+
+  // within one turn, but beyond the limits
+  write("main.xml", model("degree", "range='-90 90'", "0 5"));
+  EXPECT_EQ(codes(call("model_check")), std::set<std::string>{"keyframe-degrees"});
+  // rounded values at a limit, slides, and files in radians are fine
+  write("main.xml", model("degree", "range='-90 90'", "40 1.5708"));
+  EXPECT_EQ(codes(call("model_check")), std::set<std::string>{});
+  write("main.xml", model("radian", "", "0 10"));
+  EXPECT_EQ(codes(call("model_check")), std::set<std::string>{});
+}
+
 TEST_F(ModelTools, CheckReportsErrorsAndRecordsThem) {
   write("main.xml", "<mujoco>\n<worldbody>\n<geom sise='1'/></worldbody></mujoco>");
   const auto before = call("log_get")["lastSeq"];

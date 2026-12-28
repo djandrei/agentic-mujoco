@@ -22,6 +22,7 @@ constexpr double kHeaviestBody = 1000;  // kg
 constexpr double kDeepestTouch = 5e-4;  // m; resting contacts are not overlaps
 constexpr double kLargestPart = 5;      // m
 constexpr int kPosesPerJoint = 24;
+constexpr double kLimitRounding = 0.01;  // rad; 1.5708 is within 90 degrees
 
 std::string text(double value) {
   char buffer[32];
@@ -43,6 +44,7 @@ class Checker {
     checkMeshes();
     checkMeshMasses();
     checkMotors();
+    checkKeyframes();
     return std::move(found_);
   }
 
@@ -59,6 +61,7 @@ class Checker {
                        : type == mjOBJ_JOINT ? "joint"
                        : type == mjOBJ_GEOM  ? "geom"
                        : type == mjOBJ_MESH  ? "mesh"
+                       : type == mjOBJ_KEY   ? "keyframe"
                                              : "actuator";
     const std::string source = sourceOf(compiled_.sources, kind, nameOf(m_, type, id));
     if (const size_t colon = source.rfind(':'); colon != std::string::npos) {
@@ -254,6 +257,31 @@ class Checker {
     setPose(m_, d_.get(), json());
   }
 
+  // Keyframes are in radians even when the file gives joint ranges in degrees.
+  void checkKeyframes() {
+    if (!compiled_.spec->compiler.degree) return;
+    for (int key = 0; key < m_->nkey; ++key) {
+      for (int i = 0; i < m_->njnt; ++i) {
+        if (m_->jnt_type[i] != mjJNT_HINGE) continue;
+        const double q = m_->key_qpos[m_->nq * key + m_->jnt_qposadr[i]];
+        const mjtNum* range = m_->jnt_range + 2 * i;
+        const bool limited = m_->jnt_limited[i];
+        if (limited ? q >= range[0] - kLimitRounding && q <= range[1] + kLimitRounding
+                    : std::abs(q) <= 2 * mjPI) {
+          continue;
+        }
+        warn(
+            "keyframe-degrees", mjOBJ_KEY, key,
+            "puts " + describe(m_, mjOBJ_JOINT, i) + " at " + text(q) + " rad, " +
+                (limited ? "outside its range of " + text(range[0]) + " to " + text(range[1])
+                         : std::string("more than a full turn")) +
+                ". Keyframes are always in radians, also when the compiler element says degrees: " +
+                text(q) + " degrees are " + text(q * mjPI / 180) + " rad");
+        break;  // one for each keyframe is enough
+      }
+    }
+  }
+
   const Compiled& compiled_;
   const mjModel* m_;
   DataPtr d_;
@@ -264,8 +292,9 @@ class Checker {
 
 const std::vector<std::string>& designWarningCodes() {
   static const std::vector<std::string> kCodes{
-      "mass-implausible", "inertia-implausible", "overlap-at-start", "joint-no-limit",
-      "joint-no-damping", "mesh-units",          "mesh-mass",        "motor-too-weak"};
+      "mass-implausible", "inertia-implausible", "overlap-at-start",
+      "joint-no-limit",   "joint-no-damping",    "mesh-units",
+      "mesh-mass",        "motor-too-weak",      "keyframe-degrees"};
   return kCodes;
 }
 
