@@ -94,6 +94,16 @@ TEST(Server, ServerRejectsRequestsBeforeInitializeExceptPing) {
   REQUIRE(response["error"]["code"] == jsonrpc::kInvalidRequest);
 }
 
+TEST(Server, MalformedMessagesGetAnError) {
+  Fixture f;
+  for (const char* text : {R"({"jsonrpc":2,"id":1,"method":"ping"})", R"({"id":1,"method":"ping"})",
+                           R"({"jsonrpc":null,"id":1,"method":"ping"})"}) {
+    const auto reply = f.server.handleText(text);
+    REQUIRE(reply);
+    EXPECT_EQ((*reply)["error"]["code"], jsonrpc::kInvalidRequest) << text;
+  }
+}
+
 TEST(Server, ServerListsAndCallsTools) {
   Fixture f;
   f.initialize();
