@@ -16,3 +16,5 @@ endfunction()
 
 agentic_e2e(launch launch_check.py)
 agentic_e2e(project project_check.py)
+agentic_e2e(model model_check.py)
+agentic_e2e(tool-list list_tools.py ${PROJECT_SOURCE_DIR}/doc/agentic/tools.md --check)

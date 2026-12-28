@@ -3,12 +3,31 @@
 
 #include "agentic/session/EngineSession.h"
 
+#include <memory>
 #include <string>
 
 namespace mcp {
 
 nlohmann::json EngineSession::status() const {
   return nlohmann::json{{"changes", changes_.lastSeq()}};
+}
+
+std::shared_ptr<const engine::Compiled> EngineSession::compile(const std::string& file) {
+  constexpr size_t kModelsKept = 4;
+  const auto known = models_.find(file);
+  if (known != models_.end() && known->second->ok() && !known->second->isStale(*project_)) {
+    return known->second;
+  }
+  auto compiled = std::make_shared<const engine::Compiled>(engine::compileModel(*project_, file));
+  if (known == models_.end() && models_.size() >= kModelsKept) models_.clear();
+  models_[file] = compiled;
+  return compiled;
+}
+
+std::shared_ptr<const engine::Compiled> EngineSession::model(const std::string& file) {
+  auto compiled = compile(file);
+  if (!compiled->ok()) throw compiled->error();
+  return compiled;
 }
 
 void EngineSession::fileWritten(const FileChange& change) {

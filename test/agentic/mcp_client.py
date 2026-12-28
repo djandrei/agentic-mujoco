@@ -57,11 +57,11 @@ class Client:
             self.schemas[tool["name"]] = tool.get("outputSchema")
         return result
 
-    def call(self, name, **arguments):
+    def call(self, tool, /, **arguments):
         """Calls a tool; returns its structured content, or the whole result
         when it has none. Raises ToolFailure when the tool reports an error."""
-        return self.unpack(name, self.request("tools/call",
-                                              {"name": name, "arguments": arguments}))
+        return self.unpack(tool, self.request("tools/call",
+                                              {"name": tool, "arguments": arguments}))
 
     def unpack(self, name, result):
         data = result.get("structuredContent")
@@ -71,19 +71,19 @@ class Client:
             check_schema(self.schemas[name], data, name)
         return result if data is None else data
 
-    def raw(self, name, **arguments):
+    def raw(self, tool, /, **arguments):
         """Calls a tool and returns the whole result, with its pictures."""
-        result = self.request("tools/call", {"name": name, "arguments": arguments})
-        self.unpack(name, result)
+        result = self.request("tools/call", {"name": tool, "arguments": arguments})
+        self.unpack(tool, result)
         return result
 
-    def fails(self, name, **arguments):
+    def fails(self, tool, /, **arguments):
         """Calls a tool that must fail; returns the ToolFailure."""
         try:
-            data = self.call(name, **arguments)
+            data = self.call(tool, **arguments)
         except ToolFailure as failure:
             return failure
-        raise AssertionError(f"{name}({arguments}) should have failed: {data}")
+        raise AssertionError(f"{tool}({arguments}) should have failed: {data}")
 
 
 class StdioClient(Client):

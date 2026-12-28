@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include <map>
 #include <memory>
 #include <string>
 
 #include <nlohmann/json.hpp>
 
+#include "agentic/engine/CompileEngine.h"
 #include "agentic/session/ChangeLog.h"
 #include "agentic/session/FileStore.h"
 #include "agentic/session/Project.h"
@@ -34,6 +36,11 @@ class EngineSession {
   // Session fields of the `status` tool.
   nlohmann::json status() const;
 
+  // The compiled model of a file, compiled again when a file it uses has
+  // changed. The result may be a failure; model() throws that instead.
+  std::shared_ptr<const engine::Compiled> compile(const std::string& file);
+  std::shared_ptr<const engine::Compiled> model(const std::string& file);
+
   // Called by the tools after they changed the project's files.
   void fileWritten(const FileChange& change);
   void filesChanged(const std::string& kind, const std::string& path,
@@ -43,6 +50,8 @@ class EngineSession {
   std::shared_ptr<Project> project_;
   FileStore files_;
   ChangeLog changes_;
+  // by path; a few, because a design often has several models
+  std::map<std::string, std::shared_ptr<const engine::Compiled>> models_;
   SessionObserver* observer_ = nullptr;
 };
 
