@@ -10,7 +10,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <exception>
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 
@@ -24,6 +26,24 @@ namespace {
 constexpr double kFrameSeconds = 0.016;
 
 std::string g_glfwProblem;
+
+// Made with its folder; "" when that is impossible, and then nothing is kept.
+std::string settingsFile() {
+  const char* config = std::getenv("XDG_CONFIG_HOME");
+  const char* home = std::getenv("HOME");
+  std::filesystem::path folder;
+  if (config && *config) {
+    folder = config;
+  } else if (home && *home) {
+    folder = std::filesystem::path(home) / ".config";
+  } else {
+    return "";
+  }
+  folder /= "agentic-mujoco";
+  std::error_code error;
+  std::filesystem::create_directories(folder, error);
+  return error ? "" : (folder / "viewer.ini").string();
+}
 
 // Makes the window's OpenGL context current for the time of one frame.
 class CurrentContext {
@@ -55,13 +75,15 @@ ViewerWindow::ViewerWindow(ViewerModel& model) : model_(model) {
   IMGUI_CHECKVERSION();
   ImGui::CreateContext();
   ImGuiIO& io = ImGui::GetIO();
-  io.IniFilename = nullptr;
+  settingsFile_ = settingsFile();
+  io.IniFilename = settingsFile_.empty() ? nullptr : settingsFile_.c_str();
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
   io.Fonts->AddFontDefaultVector();
   ImGui::StyleColorsDark();
   ImGui::GetStyle().FontSizeBase = 15;
   ImGui_ImplGlfw_InitForOpenGL(window_, true);
   ImGui_ImplOpenGL3_Init("#version 130");
+  panels_ = std::make_unique<Panels>(model_, places_);
   renderer_ = std::make_unique<SceneRenderer>(SceneRenderer::Target::kWindow);
 }
 
@@ -128,10 +150,10 @@ void ViewerWindow::draw() {
   const ImGuiViewport* viewport = ImGui::GetMainViewport();
   const float bar = ImGui::GetFrameHeight() + 2 * ImGui::GetStyle().WindowPadding.y;
   const float width = viewport->Size.x, height = std::max(1.0f, viewport->Size.y - bar);
-  auto free = panels_.draw(width, height);
+  auto free = panels_->draw(width, height);
   if (model_.playback().run) {
     free[3] = std::max(1.0f, free[3] - bar);
-    panels_.playback({free[0], free[1] + free[3], free[2], bar});
+    panels_->playback({free[0], free[1] + free[3], free[2], bar});
   }
 
   // the 3D view, in pixels from the bottom
@@ -149,6 +171,8 @@ void ViewerWindow::draw() {
                    ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoSavedSettings);
   drawStatusBar();
   ImGui::End();
+  tokens_.draw();
+  if (ImGui::IsKeyPressed(ImGuiKey_F11, false)) panels_->setViewOnly(!panels_->viewOnly());
 }
 
 void ViewerWindow::drawScene(const mjrRect& area) {
@@ -248,6 +272,10 @@ void ViewerWindow::drawStatusBar() {
     }
     ImGui::SameLine();
   }
+  panels_->buttons();
+  ImGui::SameLine(0, 10);
+  if (places_.button("View only")) panels_->setViewOnly(!panels_->viewOnly());
+  ImGui::SameLine();
   if (model_.ownCamera()) {
     if (places_.button("Agent's view")) model_.ownCamera().reset();
     ImGui::SameLine();
@@ -256,10 +284,7 @@ void ViewerWindow::drawStatusBar() {
     ImGui::TextColored({1, 0.5f, 0.4f, 1}, "%s", problem_.c_str());
     ImGui::SameLine();
   }
-  const float width = ImGui::CalcTextSize(serverText_.c_str()).x;
-  ImGui::SameLine(std::max(ImGui::GetCursorPosX(),
-                           ImGui::GetWindowWidth() - width - ImGui::GetStyle().WindowPadding.x));
-  ImGui::TextUnformatted(serverText_.c_str());
+  tokens_.drawStatus();
 }
 
 void ViewerWindow::play(const nlohmann::json& input) {
@@ -294,7 +319,9 @@ nlohmann::json ViewerWindow::toJson() const {
           {"frames", frames_},
           {"places", places_.all()},
           {"problem", problem_},
-          {"server", serverText_}};
+          {"panels", panels_->toJson()},
+          {"viewOnly", panels_->viewOnly()},
+          {"clipboard", ImGui::GetClipboardText() ? ImGui::GetClipboardText() : ""}};
 }
 
 Image ViewerWindow::screenshot() {

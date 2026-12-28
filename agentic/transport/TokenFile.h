@@ -18,7 +18,10 @@ bool writeTokenFile(const std::string& path, const std::string& token, std::stri
 // this runs on shutdown, when there is nobody left to report them to.
 void removeTokenFile(const std::string& path);
 
-// The `claude mcp add` command for `url`, with the bearer token read from
+// The `claude mcp add` command for `url`.
+std::string claudeCommand(const std::string& url, const std::string& token);
+
+// The same with the bearer token read from
 // `tokenFile` by the shell, so the token itself never reaches the logs.
 std::string claudeCommandWithTokenFile(const std::string& url, const std::string& tokenFile);
 

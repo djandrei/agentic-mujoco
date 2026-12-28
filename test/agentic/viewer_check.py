@@ -14,7 +14,7 @@ import sys
 import tempfile
 import time
 
-from mcp_client import HttpServer
+from mcp_client import HttpClient, HttpServer
 from xvfb import virtual_display
 
 BINARY = os.path.abspath(sys.argv[1])
@@ -186,6 +186,69 @@ def check_runs(viewer):
     assert viewer.state()["playback"] is None, "a new model ends the replay"
 
 
+def check_panels(viewer):
+    """Panels close and come back; hidden ones say when there is news."""
+    client = viewer.client
+    viewer.click("tab:Messages")
+    assert viewer.state()["panels"]["Messages"]["visible"]
+    state = viewer.click("Messages")
+    assert not state["panels"]["Messages"]["open"], state["panels"]
+    view = viewer.state()["places"]["view"]
+    client.call("model_check", file="bad.xml")
+    assert viewer.state()["panels"]["Messages"]["dot"] == "error"
+    viewer.save_screenshot("viewer-dot.png")
+    state = viewer.state({"key": "F11"})
+    assert state["viewOnly"] and not any(p["visible"] for p in state["panels"].values()), state
+    assert viewer.state()["places"]["view"][2] == state["window"][0], "the view fills the window"
+    state = viewer.state({"key": "F11"}, {"move": [700, 100]})
+    assert state["places"]["view"] == view and not state["panels"]["Messages"]["open"], state
+    state = viewer.click("Messages")
+    assert state["panels"]["Messages"] == {"open": True, "visible": True, "dot": ""}, state
+
+
+def check_tokens(viewer):
+    """Tokens can be added and revoked, for this session only."""
+    server = viewer.server
+    viewer.click("Tokens...")
+    viewer.click("token label")
+    viewer.state({"text": "second"})
+    viewer.click("Add")
+    second = viewer.click("Copy token")["clipboard"]
+    assert len(second) == 32 and second != server.token, second
+    command = viewer.click("Copy claude mcp add")["clipboard"]
+    assert command == (f"claude mcp add --transport http mujoco {server.url} "
+                       f"--header \"Authorization: Bearer {second}\""), command
+    other = HttpClient(server.url, second)
+    other.initialize()
+    other.call("status")
+    viewer.save_screenshot("viewer-tokens.png")
+    viewer.click("Delete")
+    viewer.click("Delete token")
+    status, _, _ = other.post({"jsonrpc": "2.0", "id": 1, "method": "ping"})
+    assert status == 401, status
+    viewer.client.call("status")
+    viewer.click("Tokens...")
+
+
+def check_layout_is_kept(project, env):
+    """The next start looks like the last one."""
+    viewer = Viewer(project, env)
+    viewer.state()
+    viewer.click("Files")
+    viewer.click("Changes" if viewer.state()["panels"]["Changes"]["visible"] else "tab:Changes")
+    panels = {name: panel["open"] for name, panel in viewer.state()["panels"].items()}
+    assert not panels["Files"], panels
+    viewer.server.stop()
+    viewer = Viewer(project, env)
+    state = viewer.state()
+    assert {name: panel["open"] for name, panel in state["panels"].items()} == panels, state
+    viewer.server.stop()
+    saved = os.path.join(env["XDG_CONFIG_HOME"], "agentic-mujoco", "viewer.ini")
+    with open(saved) as file:
+        text = file.read()
+    assert "Closed=Files" in text and viewer.server.token not in text, text
+
+
 with virtual_display() as env:
     env["AGENTIC_TEST_HOOKS"] = "1"
     with tempfile.TemporaryDirectory() as project:
@@ -205,9 +268,13 @@ with virtual_display() as env:
         check_following(viewer)
         check_choosing(viewer)
         check_runs(viewer)
+        check_panels(viewer)
+        check_tokens(viewer)
         code, seconds = viewer.server.stop()
         assert code == 0 and seconds < 5, (code, seconds, viewer.server.stderr())
         print("ok view")
+        check_layout_is_kept(project, env)
+        print("ok layout")
 
     # the other checks, with a window
     env["AGENTIC_TEST_VIEWER"] = "1"

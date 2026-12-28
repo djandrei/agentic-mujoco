@@ -3,15 +3,27 @@
 
 #pragma once
 
+#include <array>
+#include <map>
+#include <string>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
 #include "agentic/viewer/Places.h"
 #include "agentic/viewer/ViewerModel.h"
+
+struct ImGuiContext;
+struct ImGuiSettingsHandler;
+struct ImGuiTextBuffer;
 
 namespace mcp {
 
 // The panels around the 3D view. They show a ViewerModel; only drawing is here.
 class Panels {
  public:
-  Panels(ViewerModel& model, Places& places) : model_(model), places_(places) {}
+  // Call once, before the first frame: the layout is kept in ImGui's settings.
+  Panels(ViewerModel& model, Places& places);
 
   // Draws all of them into a dock space of this size at the window's top left.
   // Returns the free area in the middle: x, y, width, height in points.
@@ -19,9 +31,28 @@ class Panels {
   // Play, scrub and speed, in a strip of this place. Nothing without a run.
   void playback(const std::array<float, 4>& place);
 
+
+  // A button for each panel, which opens, uncovers or closes it.
+  void buttons();
+  // Hides every panel, or brings back those that were open.
+  void setViewOnly(bool on);
+  bool viewOnly() const { return viewOnly_; }
+  nlohmann::json toJson() const;
+
  private:
+  struct Panel {
+    const char* name;
+    void (Panels::*draw)();
+    bool open = true;
+    bool visible = false;  // in the last frame: open, and not behind another tab
+  };
+  static void saveLayout(ImGuiContext* context, ImGuiSettingsHandler* handler,
+                         ImGuiTextBuffer* text);
+  static void loadLayout(ImGuiContext* context, ImGuiSettingsHandler* handler, void* entry,
+                         const char* line);
+  Panel& panel(const std::string& name);
   void arrange(unsigned dock, float width, float height);
-  // ImGui::Begin() for a panel, whose tab the tests can click.
+  // ImGui::Begin() for a panel, with a button to close it.
   bool begin(const char* name);
   void files();
   void source();
@@ -38,7 +69,9 @@ class Panels {
 
   ViewerModel& model_;
   Places& places_;
-  bool arranged_ = false;
+  std::vector<Panel> panels_;
+  bool viewOnly_ = false;
+  bool arranged_ = false;                                // by arrange() or by the saved layout
   std::map<std::string, std::vector<size_t>> children_;  // of the tree being drawn
 };
 

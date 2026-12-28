@@ -173,6 +173,7 @@ void ViewerModel::runFinished(EngineSession& session) {
   playback_ = Playback{run, 0, playback_.speed, true, 0};
   showSample(0);
   startPlot();
+  addNews("Plots", false);
 }
 
 void ViewerModel::showSample(size_t sample) {
@@ -279,8 +280,10 @@ void ViewerModel::filesChanged(EngineSession& session, const Change& change,
   changes.push_back({change, content ? content->hunk : std::nullopt});
   trim(&changes, kMostEntries);
   if (&session != session_) return;
+  addNews("Changes", false);
   listFiles();
   if (content) {
+    addNews("Source", false);
     showSource(change.path);
     if (content->hunk && !content->created) {
       source_.firstMarked = static_cast<int>(content->hunk->startLine);
@@ -302,6 +305,7 @@ void ViewerModel::callFinished(const std::string& tool, const nlohmann::json& ar
       if (item.contains("text")) call.error = item["text"].get<std::string>();
     }
   }
+  if (result.isError) addNews("Activity", true);
   auto& calls = historyOf(session_).calls;
   calls.push_back(std::move(call));
   trim(&calls, kMostEntries);
@@ -310,6 +314,7 @@ void ViewerModel::callFinished(const std::string& tool, const nlohmann::json& ar
 const std::deque<LogMessage>& ViewerModel::messages() {
   for (auto& message : MessageLog::instance().since(lastMessage_)) {
     lastMessage_ = message.seq;
+    addNews("Messages", message.severity == "error");
     messages_.push_back(std::move(message));
   }
   trim(&messages_, kMostEntries);
@@ -322,6 +327,16 @@ std::optional<std::string> ViewerModel::refusal(const std::string& tool) const {
   }
   return "paused: the user paused the agent in the viewer. Wait and retry; it works again once "
          "they resume.";
+}
+
+void ViewerModel::addNews(const std::string& panel, bool error) {
+  News& news = news_[panel];
+  news = std::max(news, error ? News::kError : News::kNew);
+}
+
+ViewerModel::News ViewerModel::news(const std::string& panel) const {
+  const auto known = news_.find(panel);
+  return known == news_.end() ? News::kNone : known->second;
 }
 
 View ViewerModel::view() const {

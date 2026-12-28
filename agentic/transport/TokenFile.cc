@@ -107,6 +107,11 @@ void removeTokenFile(const std::string& path) {
   fs::remove(path, ignored);
 }
 
+std::string claudeCommand(const std::string& url, const std::string& token) {
+  return "claude mcp add --transport http mujoco " + url + " --header \"Authorization: Bearer " +
+         token + "\"";
+}
+
 std::string claudeCommandWithTokenFile(const std::string& url, const std::string& tokenFile) {
   return "claude mcp add --transport http mujoco " + url +
          " --header \"Authorization: Bearer $(cat " + shellQuote(tokenFile) + ")\"";

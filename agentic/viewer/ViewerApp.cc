@@ -98,7 +98,7 @@ int runViewer(const Options& options) {
                           [&queue](const std::function<void()>& fn) { queue.execute(fn); });
   window.frame();
   startHttp(transport, options, token);
-  window.setServerText("MCP " + transport.url());
+  window.setServer(transport.url(), http.tokens);
 
   // Draws only after something happened, a few frames because ImGui needs them
   // to react to an event. An idle window costs nothing.
@@ -108,6 +108,7 @@ int runViewer(const Options& options) {
     if (model.animating()) wanted = std::max(wanted, 1);
     if (window.wait(wanted ? 0.005 : 0.5)) wanted = kFramesPerEvent;
     while (queue.runOne(std::chrono::milliseconds(0))) window.frameIfDue();
+    if (window.wantsRefresh()) wanted = std::max(wanted, 1);
     if (wanted && window.frameIfDue()) --wanted;
   }
   queue.shutdown();

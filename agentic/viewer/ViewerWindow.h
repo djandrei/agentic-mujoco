@@ -7,6 +7,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <nlohmann/json.hpp>
@@ -14,6 +15,7 @@
 #include "agentic/view/SceneRenderer.h"
 #include "agentic/viewer/Panels.h"
 #include "agentic/viewer/Places.h"
+#include "agentic/viewer/TokenWindow.h"
 #include "agentic/viewer/ViewerModel.h"
 
 struct GLFWwindow;
@@ -45,7 +47,11 @@ class ViewerWindow {
   static void wake();
   bool closed() const;
 
-  void setServerText(const std::string& text) { serverText_ = text; }
+  void setServer(const std::string& url, std::shared_ptr<TokenStore> tokens) {
+    tokens_.setServer(url, std::move(tokens));
+  }
+  // Whether something on screen changes with time alone.
+  bool wantsRefresh() const { return tokens_.isOpen(); }
 
   // For tests: input as if from the person, the places of the buttons, and what
   // is on the screen. `input` is a list of {"move": [x, y]}, {"down": button},
@@ -63,14 +69,15 @@ class ViewerWindow {
   ViewerModel& model_;
   GLFWwindow* window_ = nullptr;
   std::unique_ptr<SceneRenderer> renderer_;
-  std::string serverText_;
-  std::string problem_;      // why the scene could not be drawn
-  double lastFrame_ = 0;     // when it began
-  double frameSeconds_ = 0;  // how long it took
+  std::string settingsFile_;  // where ImGui keeps the layout
+  std::string problem_;       // why the scene could not be drawn
+  double lastFrame_ = 0;      // when it began
+  double frameSeconds_ = 0;   // how long it took
   long frames_ = 0;
   Placement shown_;  // the camera of the last frame
   Places places_;
-  Panels panels_{model_, places_};
+  std::unique_ptr<Panels> panels_;
+  TokenWindow tokens_{places_};
   std::function<void()> input_;  // given to ImGui in the next frame
   Image* screenshot_ = nullptr;  // filled by the next frame
 };

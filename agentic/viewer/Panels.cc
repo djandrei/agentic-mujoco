@@ -49,7 +49,90 @@ void followEnd() {
   if (ImGui::GetScrollY() >= ImGui::GetScrollMaxY()) ImGui::SetScrollHereY(1);
 }
 
+// Raise it when panels are added, so that a saved layout without them is not used.
+constexpr int kLayoutVersion = 1;
+
 }  // namespace
+
+Panels::Panels(ViewerModel& model, Places& places)
+    : model_(model),
+      places_(places),
+      panels_{{"Files", &Panels::files},       {"Model", &Panels::modelTree},
+              {"Source", &Panels::source},     {"Properties", &Panels::properties},
+              {"Values", &Panels::values},     {"Activity", &Panels::activity},
+              {"Messages", &Panels::messages}, {"Changes", &Panels::changes},
+              {"Plots", &Panels::plots}} {
+  // Sizes and places are ImGui's own settings; which panels are open is ours.
+  ImGuiSettingsHandler handler;
+  handler.TypeName = "Agentic";
+  handler.TypeHash = ImHashStr("Agentic");
+  handler.UserData = this;
+  handler.ReadOpenFn = [](ImGuiContext*, ImGuiSettingsHandler* self, const char*) {
+    return self->UserData;
+  };
+  handler.ReadLineFn = loadLayout;
+  handler.WriteAllFn = saveLayout;
+  ImGui::AddSettingsHandler(&handler);
+}
+
+void Panels::saveLayout(ImGuiContext*, ImGuiSettingsHandler* handler, ImGuiTextBuffer* text) {
+  const auto* self = static_cast<const Panels*>(handler->UserData);
+  text->appendf("[Agentic][Panels]\nVersion=%d\n", kLayoutVersion);
+  for (const Panel& panel : self->panels_) {
+    if (!panel.open) text->appendf("Closed=%s\n", panel.name);
+  }
+  text->append("\n");
+}
+
+void Panels::loadLayout(ImGuiContext*, ImGuiSettingsHandler*, void* entry, const char* line) {
+  auto* self = static_cast<Panels*>(entry);
+  const std::string text = line;
+  if (text == "Version=" + std::to_string(kLayoutVersion)) self->arranged_ = true;
+  for (Panel& panel : self->panels_) {
+    if (text == std::string("Closed=") + panel.name) panel.open = false;
+  }
+}
+
+Panels::Panel& Panels::panel(const std::string& name) {
+  return *std::find_if(panels_.begin(), panels_.end(),
+                       [&](const Panel& panel) { return panel.name == name; });
+}
+
+void Panels::setViewOnly(bool on) { viewOnly_ = on; }
+
+void Panels::buttons() {
+  for (Panel& panel : panels_) {
+    const bool shown = panel.visible && !viewOnly_;
+    ImGui::PushStyleColor(ImGuiCol_Button,
+                          shown ? IM_COL32(45, 90, 150, 255) : IM_COL32(45, 45, 52, 255));
+    if (places_.button(panel.name)) {
+      panel.open = !shown;
+      viewOnly_ = false;
+      if (panel.open) ImGui::SetWindowFocus(panel.name);
+      ImGui::MarkIniSettingsDirty();
+    }
+    ImGui::PopStyleColor();
+    if (const auto news = model_.news(panel.name); news != ViewerModel::News::kNone && !shown) {
+      const ImVec2 low = ImGui::GetItemRectMin(), high = ImGui::GetItemRectMax();
+      ImGui::GetWindowDrawList()->AddCircleFilled({high.x - 2, low.y + 2}, 4,
+                                                  news == ViewerModel::News::kError
+                                                      ? IM_COL32(255, 90, 80, 255)
+                                                      : IM_COL32(110, 180, 255, 255));
+    }
+    ImGui::SameLine(0, 3);
+  }
+}
+
+nlohmann::json Panels::toJson() const {
+  nlohmann::json list = nlohmann::json::object();
+  for (const Panel& panel : panels_) {
+    static constexpr const char* kNews[] = {"", "new", "error"};
+    list[panel.name] = {{"open", panel.open},
+                        {"visible", panel.visible && !viewOnly_},
+                        {"dot", kNews[static_cast<int>(model_.news(panel.name))]}};
+  }
+  return list;
+}
 
 void Panels::arrange(unsigned dock, float width, float height) {
   ImGui::DockBuilderRemoveNode(dock);
@@ -93,19 +176,17 @@ std::array<float, 4> Panels::draw(float width, float height) {
   if (!arranged_) {
     arrange(dock, width, height);
     arranged_ = true;
+    ImGui::MarkIniSettingsDirty();
   }
   ImGui::DockSpace(dock, {0, 0}, ImGuiDockNodeFlags_PassthruCentralNode);
   ImGui::End();
 
-  files();
-  modelTree();
-  source();
-  properties();
-  values();
-  activity();
-  messages();
-  changes();
-  plots();
+  for (Panel& panel : panels_) {
+    panel.visible = false;
+    if (!panel.open || viewOnly_) continue;
+    (this->*panel.draw)();
+    if (!panel.open) ImGui::MarkIniSettingsDirty();  // by its close button
+  }
 
   const ImGuiDockNode* middle = ImGui::DockBuilderGetCentralNode(dock);
   if (!middle) return {0, 0, width, height};
@@ -114,15 +195,19 @@ std::array<float, 4> Panels::draw(float width, float height) {
 }
 
 bool Panels::begin(const char* name) {
-  const bool visible = ImGui::Begin(name);
+  Panel& panel = this->panel(name);
+  panel.visible = ImGui::Begin(name, &panel.open);
   const ImGuiWindow* window = ImGui::GetCurrentWindow();
-  const ImRect tab = window->DC.DockTabItemRect;
   if (window->DockIsActive) {
+    const ImRect tab = window->DC.DockTabItemRect;
     places_.set(std::string("tab:") + name,
                 {tab.Min.x, tab.Min.y, tab.GetWidth(), tab.GetHeight()});
   }
-  if (visible) places_.panel(name);
-  return visible;
+  if (panel.visible) {
+    places_.panel(name);
+    model_.seen(name);
+  }
+  return panel.visible;
 }
 
 void Panels::files() {

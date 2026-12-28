@@ -135,6 +135,11 @@ class ViewerModel : public SessionObserver {
   void select(const std::string& type, const std::string& name);
   void deselect() { selection_.reset(); }
 
+  // Panels with something new, which show a dot while they are hidden.
+  enum class News { kNone, kNew, kError };
+  News news(const std::string& panel) const;
+  void seen(const std::string& panel) { news_.erase(panel); }
+
   // While paused every tool call fails, except those that only tell the state.
   bool paused = false;
   std::optional<std::string> refusal(const std::string& tool) const;
@@ -155,6 +160,7 @@ class ViewerModel : public SessionObserver {
 
   History& historyOf(const EngineSession* session);
   void listFiles();
+  void addNews(const std::string& panel, bool error);
   static constexpr size_t kPlotPoints = 1000;
 
   void showSample(size_t sample);
@@ -170,6 +176,7 @@ class ViewerModel : public SessionObserver {
   nlohmann::json tree_;
   std::optional<Selection> selection_;
   std::string running_;
+  std::map<std::string, News> news_;
   std::function<void()> turn_;
   Playback playback_;
   Plot plot_;

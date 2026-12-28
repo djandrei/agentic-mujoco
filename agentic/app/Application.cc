@@ -55,8 +55,7 @@ void startHttp(HttpTransport& transport, const Options& options, const std::stri
   std::cerr << "agentic-mujoco: MCP server listening on " << transport.url() << "\n";
   if (options.tokenFile.empty()) {
     std::cerr << "agentic-mujoco: bearer token " << token << "\n"
-              << "agentic-mujoco: claude mcp add --transport http mujoco " << transport.url()
-              << " --header \"Authorization: Bearer " << token << "\"\n";
+              << "agentic-mujoco: " << claudeCommand(transport.url(), token) << "\n";
   } else {
     // The token stays out of stderr, which often ends up in shared logs.
     std::cerr << "agentic-mujoco: bearer token written to " << options.tokenFile << "\n"
