@@ -14,6 +14,7 @@
 #include "agentic/session/FileStore.h"
 #include "agentic/session/Project.h"
 #include "agentic/session/SessionObserver.h"
+#include "agentic/view/View.h"
 
 namespace mcp {
 
@@ -30,6 +31,10 @@ class EngineSession {
   const Project& project() const { return *project_; }
   FileStore& files() { return files_; }
   const ChangeLog& changes() const { return changes_; }
+
+  // From where and how the agent's pictures are taken.
+  const View& view() const { return view_; }
+  void setView(const View& view) { view_ = view; }
 
   void setObserver(SessionObserver* observer) { observer_ = observer; }
 
@@ -50,6 +55,7 @@ class EngineSession {
   std::shared_ptr<Project> project_;
   FileStore files_;
   ChangeLog changes_;
+  View view_;
   // by path; a few, because a design often has several models
   std::map<std::string, std::shared_ptr<const engine::Compiled>> models_;
   SessionObserver* observer_ = nullptr;

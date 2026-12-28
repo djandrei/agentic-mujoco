@@ -17,6 +17,7 @@
 #include "agentic/session/MessageLog.h"
 #include "agentic/tools/AllTools.h"
 #include "agentic/tools/CoreTools.h"
+#include "agentic/view/CaptureEngine.h"
 #include "agentic/transport/TokenFile.h"
 
 namespace mcp {
@@ -29,6 +30,11 @@ Application::Application(const std::string& mode, const Options& options) : sess
     entry.text = message.text;
     MessageLog::instance().record(std::move(entry));
   });
+  if (options.requireCapture) {
+    if (const std::string problem = CaptureEngine::problem(); !problem.empty()) {
+      throw std::runtime_error("--require-capture: pictures cannot be drawn: " + problem);
+    }
+  }
   registerAllTools(tools_, resources_, prompts_, sessions_);
   applyCapabilities(tools_, capabilitiesOff());
   server_ =

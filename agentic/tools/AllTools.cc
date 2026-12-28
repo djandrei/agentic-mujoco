@@ -6,6 +6,7 @@
 #include "agentic/tools/CoreTools.h"
 #include "agentic/tools/FileTools.h"
 #include "agentic/tools/ModelTools.h"
+#include "agentic/tools/ViewTools.h"
 
 namespace mcp {
 
@@ -14,6 +15,7 @@ void registerAllTools(ToolRegistry& tools, ResourceRegistry& /*resources*/,
   registerCoreTools(tools, sessions);
   registerFileTools(tools, sessions);
   registerModelTools(tools, sessions);
+  registerViewTools(tools, sessions);
 }
 
 }  // namespace mcp

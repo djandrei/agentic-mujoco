@@ -72,7 +72,7 @@ if(BUILD_TESTING AND MUJOCO_BUILD_TESTS)
   target_compile_definitions(
     agentic_tests PRIVATE AGENTIC_SOURCE_ROOT="${PROJECT_SOURCE_DIR}"
   )
-  target_link_libraries(agentic_tests PRIVATE agentic_core tinyxml2 gmock gtest_main)
+  target_link_libraries(agentic_tests PRIVATE agentic_core tinyxml2 lodepng gmock gtest_main)
   include(GoogleTest)
   gtest_discover_tests(
     agentic_tests TEST_PREFIX agentic. DISCOVERY_TIMEOUT 60 PROPERTIES TIMEOUT 300

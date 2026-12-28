@@ -16,6 +16,7 @@
 #include "agentic/session/MessageLog.h"
 #include "agentic/tools/Output.h"
 #include "agentic/tools/ToolArgs.h"
+#include "agentic/view/CaptureEngine.h"
 
 namespace mcp {
 
@@ -94,21 +95,32 @@ void registerCoreTools(ToolRegistry& tools, SessionManager& sessions) {
                     },
                     hints::kReads});
 
-  tools.add(ToolDef{
-      "status",
-      "Report the run mode, the open projects, which one is current, and which capabilities are "
-      "switched off.",
-      args::object({}),
-      [&sessions](const json&) {
-        json projects = json::array();
-        for (auto* session : sessions.sessions()) projects.push_back(describe(*session, false));
-        json result{{"mode", sessions.mode()}, {"projects", projects}};
-        result["current"] =
-            sessions.current() ? json(sessions.current()->project().id()) : json(nullptr);
-        result["capabilitiesOff"] = capabilitiesOff();
-        return ToolResult::data(result);
-      },
-      hints::kReads});
+  tools.add(ToolDef{"status",
+                    "Report the run mode, the open projects, which one is current, and whether "
+                    "pictures can be drawn, and which capabilities are switched off.",
+                    args::object({}),
+                    [&sessions](const json&) {
+                      json projects = json::array();
+                      for (auto* session : sessions.sessions())
+                        projects.push_back(describe(*session, false));
+                      json result{{"mode", sessions.mode()}, {"projects", projects}};
+                      result["current"] = sessions.current()
+                                              ? json(sessions.current()->project().id())
+                                              : json(nullptr);
+                      result["capabilitiesOff"] = capabilitiesOff();
+                      // hosting rule H-13: say whether pictures work, and if not why
+                      const std::string problem = CaptureEngine::problem();
+                      result["captures"] = problem.empty();
+                      if (problem.empty()) {
+                        const auto& context = CaptureEngine::instance().context();
+                        result["renderer"] = context.renderer();
+                        result["softwareRendering"] = context.isSoftware();
+                      } else {
+                        result["captureProblem"] = problem;
+                      }
+                      return ToolResult::data(result);
+                    },
+                    hints::kReads});
 
   tools.add(ToolDef{
       "project_open",
