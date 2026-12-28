@@ -13,7 +13,7 @@
 #include <nlohmann/json.hpp>
 
 // Registries of the three MCP primitives the server exposes: tools, resources
-// and prompts. Transport- and Qt-free.
+// and prompts. Independent of the transports.
 namespace mcp {
 
 using json = nlohmann::json;
