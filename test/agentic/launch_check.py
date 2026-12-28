@@ -89,7 +89,7 @@ def test_clients_do_not_block_each_other():
     client = server.client()
     idle = [socket.create_connection(("127.0.0.1", server.port)) for _ in range(8)]
     start = time.time()
-    client.call("status")
+    client.call("version")  # not status, whose first call starts OpenGL
     assert time.time() - start < 1
     status, headers, _ = client.post(client.message("ping"))
     assert status == 200 and headers["Connection"] == "close"
