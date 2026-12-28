@@ -114,7 +114,7 @@ class StdioClient(Client):
     def notify(self, method, params=None):
         self.write({"jsonrpc": "2.0", "method": method, "params": params or {}})
 
-    def cancel_after(self, delay, name, **arguments):
+    def cancel_after(self, delay, name, /, **arguments):
         """Cancels a call. Over stdio, a cancelled call gets no reply."""
         message = self.message("tools/call", {"name": name, "arguments": arguments})
         self.write(message)
@@ -157,7 +157,7 @@ class HttpClient(Client):
     def notify(self, method, params=None):
         self.post({"jsonrpc": "2.0", "method": method, "params": params or {}})
 
-    def cancel_after(self, delay, name, **arguments):
+    def cancel_after(self, delay, name, /, **arguments):
         """Cancels a call from a second connection; returns its result."""
         message = self.message("tools/call", {"name": name, "arguments": arguments})
         replies = []

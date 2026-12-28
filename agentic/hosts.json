@@ -1,0 +1,11 @@
+{
+  "comment": "Every host that agentic-mujoco connects to, for the allowlist of a firewall or proxy. Shipped with each release.",
+  "hosts": [
+    {
+      "host": "raw.githubusercontent.com",
+      "port": 443,
+      "tools": ["library_install"],
+      "purpose": "Robot models of MuJoCo Menagerie, at the commit named in the built-in catalogue"
+    }
+  ]
+}

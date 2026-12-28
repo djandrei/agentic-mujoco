@@ -50,7 +50,34 @@ list(FILTER AGENTIC_SOURCES EXCLUDE REGEX "(_test|/app/Main)\\.cc$")
 add_library(agentic_imgui_glfw STATIC ${MUJOCO_DEAR_IMGUI_SOURCE_DIR}/backends/imgui_impl_glfw.cpp)
 target_link_libraries(agentic_imgui_glfw PUBLIC dear_imgui glfw)
 
+# agentic_embed(FUNCTION FILE) builds a file into the program;
+# mcp::embedded::FUNCTION(), declared in Embedded.h, returns its text.
+function(agentic_embed FUNCTION FILE)
+  set(SOURCE ${CMAKE_CURRENT_BINARY_DIR}/generated/embed_${FUNCTION}.cc)
+  file(CONFIGURE OUTPUT ${SOURCE} @ONLY CONTENT [[
+#include "agentic/Embedded.h"
+__asm__(
+    ".section .rodata\n"
+    ".global agentic_embed_@FUNCTION@\n"
+    ".global agentic_embed_@FUNCTION@_end\n"
+    "agentic_embed_@FUNCTION@:\n"
+    ".incbin \"@FILE@\"\n"
+    "agentic_embed_@FUNCTION@_end:\n"
+    ".previous\n");
+extern "C" const char agentic_embed_@FUNCTION@[], agentic_embed_@FUNCTION@_end[];
+std::string_view mcp::embedded::@FUNCTION@() {
+  return {agentic_embed_@FUNCTION@, agentic_embed_@FUNCTION@_end};
+}
+]])
+  # link-time optimisation may separate the assembly from its symbols
+  set_source_files_properties(
+    ${SOURCE} PROPERTIES OBJECT_DEPENDS ${FILE} COMPILE_OPTIONS -fno-lto
+  )
+  target_sources(agentic_core PRIVATE ${SOURCE})
+endfunction()
+
 add_library(agentic_core STATIC ${AGENTIC_SOURCES})
+agentic_embed(menagerie ${CMAKE_CURRENT_SOURCE_DIR}/library/menagerie.json)
 target_compile_features(agentic_core PUBLIC cxx_std_20)
 target_include_directories(
   agentic_core PUBLIC ${PROJECT_SOURCE_DIR} ${CMAKE_CURRENT_BINARY_DIR}/generated
@@ -71,6 +98,7 @@ add_executable(agentic_mujoco app/Main.cc)
 set_target_properties(agentic_mujoco PROPERTIES OUTPUT_NAME agentic-mujoco)
 target_link_libraries(agentic_mujoco PRIVATE agentic_core)
 install(TARGETS agentic_mujoco RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT agentic)
+install(FILES hosts.json DESTINATION ${CMAKE_INSTALL_DATADIR}/agentic-mujoco COMPONENT agentic)
 
 if(BUILD_TESTING AND MUJOCO_BUILD_TESTS)
   enable_testing()

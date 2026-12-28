@@ -27,9 +27,7 @@ TEST(Capabilities, AGENTICCAPABILITIESOFFParsing) {
 TEST(Capabilities, ApplyCapabilitiesRemovesTheNetworkTools) {
   const auto makeRegistry = [] {
     mcp::ToolRegistry tools;
-    for (const char* name :
-         {"status", "library_install", "library_registry_add", "library_catalog", "docs_update",
-          "library_remove", "library_registry_list", "docs_search"}) {
+    for (const char* name : {"status", "library_install", "library_catalog", "library_remove"}) {
       tools.add(
           mcp::ToolDef{name, "", {}, [](const mcp::json&) { return mcp::ToolResult::text(""); }});
     }
@@ -39,22 +37,19 @@ TEST(Capabilities, ApplyCapabilitiesRemovesTheNetworkTools) {
   {
     auto tools = makeRegistry();
     mcp::applyCapabilities(tools, {});
-    REQUIRE(tools.size() == 8);
+    REQUIRE(tools.size() == 4);
   }
   {
     auto tools = makeRegistry();
     mcp::applyCapabilities(tools, {"code"});
-    REQUIRE(tools.size() == 8);
+    REQUIRE(tools.size() == 4);
   }
   {
     auto tools = makeRegistry();
     mcp::applyCapabilities(tools, {"network"});
-    REQUIRE(tools.size() == 4);
-    for (const char* name :
-         {"library_install", "library_registry_add", "library_catalog", "docs_update"}) {
-      REQUIRE(tools.find(name) == nullptr);
-    }
-    for (const char* name : {"status", "library_remove", "library_registry_list", "docs_search"}) {
+    REQUIRE(tools.size() == 3);
+    REQUIRE(tools.find("library_install") == nullptr);
+    for (const char* name : {"status", "library_catalog", "library_remove"}) {
       REQUIRE(tools.find(name) != nullptr);
     }
   }

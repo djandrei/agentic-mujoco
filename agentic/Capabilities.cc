@@ -17,10 +17,8 @@ namespace {
 const char* const kNetwork = "network";
 const char* const kCode = "code";
 
-// Every tool that downloads, changes registries or updates docs. A new
-// downloading tool is added here.
-const std::vector<std::string> kNetworkTools = {"library_install", "library_registry_add",
-                                                "library_catalog", "docs_update"};
+// Every tool that connects to other computers. A new one is added here.
+const std::vector<std::string> kNetworkTools = {"library_install"};
 
 std::string trim(const std::string& s) {
   const auto begin = s.find_first_not_of(" \t\r\n");
