@@ -322,13 +322,13 @@ Plot signals over the last run as a picture, with one plot for each unit.
 *may replace files*
 
 - `fromS` (number): Start of the part to read (default 0).
-- `height` (integer): Pixels. Default: by the number of plots.
+- `height` (integer): Pixels, at least 100 for each plot. Default: by the number of plots.
 - `path` (string): Also save the picture to this .png file in the project.
 - `project` (string): Project folder. Default: the current project, which is the one used last.
 - `replace` (boolean): Overwrite the file if it exists.
 - `signals` (array): Default: the joint positions. Names: joint:NAME.position|velocity|acceleration|force, actuator:NAME.force|control|velocity|power, sensor:NAME or sensor:NAME[i], body:NAME.x|y|z|speed|tilt|contactForce, site:NAME.x|y|z, tendon:NAME.length|velocity, equality:NAME.error, energy.total|kinetic|potential, contacts.count|maxForce.
 - `toS` (number): End of the part to read. Default: the end of the run.
-- `width` (integer): Pixels (default 800).
+- `width` (integer): Pixels, at least 100 (default 800).
 
 ## view_sequence
 

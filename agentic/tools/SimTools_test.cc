@@ -362,6 +362,23 @@ TEST_F(SimToolsTest, PicturesOfARun) {
   EXPECT_NE(start["comM"], end["comM"]);
 }
 
+TEST_F(SimToolsTest, PlotsHaveRoomOrAreRefused) {
+  if (!CaptureEngine::problem().empty()) GTEST_SKIP() << CaptureEngine::problem();
+  write("main.xml", kCartPole);
+  call("sim_run", {{"durationS", 0.5}});
+  // two units, so two plots
+  const json signals{"joint:tilt.position", "joint:slide.position"};
+  const auto arguments = [&](int width, int height) {
+    return json{{"signals", signals}, {"width", width}, {"height", height}};
+  };
+  // at 100 OpenGL used to fail; at 64 and 199 the plots were empty
+  for (const int height : {64, 100, 199}) {
+    EXPECT_THAT(failure("sim_plot", arguments(300, height)), HasSubstr("100 x 200"));
+  }
+  EXPECT_THAT(failure("sim_plot", arguments(99, 300)), HasSubstr("100 x 200"));
+  call("sim_plot", arguments(100, 200));
+}
+
 TEST_F(SimToolsTest, PicturesCanBeSaved) {
   if (!CaptureEngine::problem().empty()) GTEST_SKIP() << CaptureEngine::problem();
   write("main.xml", kCartPole);

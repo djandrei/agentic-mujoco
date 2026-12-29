@@ -266,6 +266,14 @@ ToolResult simPlot(EngineSession& session, const json& a) {
   const int width = a.value("width", 800);
   const int height = a.value("height", std::min(300 * static_cast<int>(figures.size()) + 100,
                                                 static_cast<int>(CaptureEngine::kMaxSize)));
+  // below this, the titles and scales leave no room for the lines
+  constexpr int kSmallestPlot = 100;
+  const int needed = kSmallestPlot * static_cast<int>(figures.size());
+  if (width < kSmallestPlot || height < needed) {
+    throw ToolError("The picture is too small for " + std::to_string(figures.size()) +
+                    " plot(s), one for each unit: it needs at least " +
+                    std::to_string(kSmallestPlot) + " x " + std::to_string(needed) + " pixels");
+  }
   const Image image = CaptureEngine::instance().drawFigures(run->compiled, figures, width, height);
   json list = json::array();
   for (size_t i = 0; i < signals.size(); ++i) {
@@ -493,13 +501,14 @@ void registerSimTools(ToolRegistry& tools, SessionManager& sessions) {
 
   tools.add(ToolDef{
       "sim_plot", "Plot signals over the last run as a picture, with one plot for each unit.",
-      args::object(
-          withPicturePath({{"project", args::project()},
-                           {"signals", engine::signalsSchema("Default: the joint positions.")},
-                           {"fromS", from},
-                           {"toS", to},
-                           {"width", size("Pixels (default 800).")},
-                           {"height", size("Pixels. Default: by the number of plots.")}})),
+      args::object(withPicturePath(
+          {{"project", args::project()},
+           {"signals", engine::signalsSchema("Default: the joint positions.")},
+           {"fromS", from},
+           {"toS", to},
+           {"width", size("Pixels, at least 100 (default 800).")},
+           {"height",
+            size("Pixels, at least 100 for each plot. Default: by the number of plots.")}})),
       [&sessions](const json& a) { return simPlot(sessions.resolve(a), a); },
       hints::kReplacesFiles});
 
