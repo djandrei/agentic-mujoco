@@ -27,6 +27,9 @@ json momentSchema(const std::string& description);
 // Starting speeds by joint, as setVelocity() takes them.
 json velocitySchema();
 
+// The limit on the length of a run, for descriptions of `durationS`.
+std::string mostStepsText();
+
 // The last run. Throws ToolError when there is none.
 std::shared_ptr<const engine::Run> lastRun(EngineSession& session);
 // The controllers of a call: from `controllers`, `controllersFile` or both.

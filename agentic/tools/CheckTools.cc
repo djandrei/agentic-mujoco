@@ -345,7 +345,7 @@ void registerCheckTools(ToolRegistry& tools, SessionManager& sessions) {
                                     {"signal"})},
            {"goal", args::choice({"max", "min", "target"}, "What is best. Default max.")},
            {"target", args::number("With goal target: the value to come close to.")},
-           {"durationS", args::number("Simulated time of each run.", 1e-6)},
+           {"durationS", args::number("Simulated time of each run." + mostStepsText(), 1e-6)},
            {"start", runStart},
            {"controllers", engine::controllersSchema()},
            {"controllersFile", args::text("A JSON file with controllers.")},

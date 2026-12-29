@@ -22,6 +22,12 @@
 
 namespace mcp {
 
+std::string mostStepsText() {
+  return " A run can take at most " + std::to_string(engine::kMostSteps / 1'000'000) +
+         " million time steps, so with a step of 0.001 s at most " +
+         std::to_string(engine::kMostSteps / 1000) + " s.";
+}
+
 json velocitySchema() {
   return json{{"type", "object"},
               {"description",
@@ -430,7 +436,7 @@ void registerSimTools(ToolRegistry& tools, SessionManager& sessions) {
       args::object(
           {{"project", args::project()},
            {"file", file},
-           {"durationS", args::number("Simulated seconds.", 1e-6, 100000)},
+           {"durationS", args::number("Simulated seconds." + mostStepsText(), 1e-6, 100000)},
            {"start", startSchema()},
            {"controllers", engine::controllersSchema()},
            {"controllersFile", controllersFile},

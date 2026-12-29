@@ -280,7 +280,7 @@ Simulate a model and report what happened: how it ended, the final joint values,
 
 - `controllers` (array): What drives the actuators; controls that none of them sets keep their start value (0, or from the keyframe). Types: {type:"constant", actuator, value}; {type:"table", actuator, times, values, hold?, repeat?} (linear between the points, or hold the last); {type:"sine", actuator, amplitude, frequencyHz, phaseRad?, offset?}; {type:"position", joint, target | times+values, actuator?, kp?, kd?, gravityCompensation?} moves a joint to an angle (rad) or distance (m) with a motor or a position servo; without kp and kd it chooses gains; {type:"stateFeedback", ...} as returned by controller_balance. Each takes fromS and untilS; times in a controller count from its fromS.
 - `controllersFile` (string): A JSON file in the project with a list of controllers, used before those in `controllers`.
-- `durationS` (number, required): Simulated seconds.
+- `durationS` (number, required): Simulated seconds. A run can take at most 20 million time steps, so with a step of 0.001 s at most 20000 s.
 - `file` (string): Model file. Default: the project's main model.
 - `project` (string): Project folder. Default: the current project, which is the one used last.
 - `pushes` (array): Disturbances: forces on bodies during part of the run.
@@ -443,7 +443,7 @@ Try several values of attributes, simulate each variant and compare one measured
 - `combine` (string): grid: every combination (default). together: the first values of all, then the second ones, and so on. One of `grid`, `together`.
 - `controllers` (array): What drives the actuators; controls that none of them sets keep their start value (0, or from the keyframe). Types: {type:"constant", actuator, value}; {type:"table", actuator, times, values, hold?, repeat?} (linear between the points, or hold the last); {type:"sine", actuator, amplitude, frequencyHz, phaseRad?, offset?}; {type:"position", joint, target | times+values, actuator?, kp?, kd?, gravityCompensation?} moves a joint to an angle (rad) or distance (m) with a motor or a position servo; without kp and kd it chooses gains; {type:"stateFeedback", ...} as returned by controller_balance. Each takes fromS and untilS; times in a controller count from its fromS.
 - `controllersFile` (string): A JSON file with controllers.
-- `durationS` (number, required): Simulated time of each run.
+- `durationS` (number, required): Simulated time of each run. A run can take at most 20 million time steps, so with a step of 0.001 s at most 20000 s.
 - `file` (string): Model file. Default: the project's main model.
 - `goal` (string): What is best. Default max. One of `max`, `min`, `target`.
 - `measure` (object, required)

@@ -342,7 +342,7 @@ std::shared_ptr<const Run> simulate(std::shared_ptr<const Compiled> compiled,
   const double steps = std::ceil(options.duration / m->opt.timestep - 1e-9);
   if (steps > kMostSteps) {
     throw ToolError("This run would take " + number(steps).dump() + " steps; the most is " +
-                    number(kMostSteps).dump() + ". Shorten it");
+                    std::to_string(kMostSteps) + ". Shorten it");
   }
 
   const DataPtr data = makeData(m);

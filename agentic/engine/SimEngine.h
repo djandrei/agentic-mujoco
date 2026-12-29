@@ -71,7 +71,7 @@ std::shared_ptr<const Run> simulate(std::shared_ptr<const Compiled> compiled,
                                     const RunOptions& options, const RunObserver& observer = {});
 
 // Limits of one run.
-constexpr double kMostSteps = 2e7;
+constexpr int kMostSteps = 20'000'000;
 constexpr size_t kMostStateBytes = 256u << 20;
 
 json pushesSchema();
