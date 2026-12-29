@@ -299,9 +299,12 @@ ToolResult viewSequence(EngineSession& session, const json& a) {
   const int columns = std::min(count, a.value("columns", count <= 4 ? 2 : 3));
   const int rows = (count + columns - 1) / columns;
   const int width = a.value("width", 400), height = a.value("height", 300);
-  if (columns * width > 2 * CaptureEngine::kMaxSize ||
-      rows * height > 2 * CaptureEngine::kMaxSize) {
-    throw ToolError("The picture would be too large; use fewer moments or smaller ones");
+  constexpr int kMostPixels = 2 * CaptureEngine::kMaxSize;
+  if (columns * width > kMostPixels || rows * height > kMostPixels) {
+    const std::string most = std::to_string(kMostPixels);
+    throw ToolError("The picture would be too large: " + std::to_string(columns * width) + " x " +
+                    std::to_string(rows * height) + " pixels, and the most is " + most + " x " +
+                    most + "; use fewer moments or smaller ones");
   }
   Image sheet{columns * width, rows * height, {}};
   sheet.rgb.assign(3 * static_cast<size_t>(sheet.width) * sheet.height, 255);

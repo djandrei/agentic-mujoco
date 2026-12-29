@@ -344,6 +344,10 @@ TEST_F(SimToolsTest, PicturesOfARun) {
   shown = result("view_sequence", {{"count", 4}, {"width", 100}, {"height", 100}});
   EXPECT_FALSE(shown["isError"].get<bool>());
   EXPECT_EQ(shown["structuredContent"]["timesS"].size(), 4u);
+  const std::string large =
+      failure("view_sequence", {{"count", 6}, {"columns", 3}, {"width", 2000}, {"height", 500}});
+  EXPECT_THAT(large, HasSubstr("6000 x 1000"));
+  EXPECT_THAT(large, HasSubstr("4096 x 4096"));
   shown = result("view_capture", {{"pose", {{"runTimeS", 0.5}}}});
   EXPECT_FALSE(shown["isError"].get<bool>());
   const json start = call("geometry_info", {{"pose", {{"runTimeS", 0}}}, {"body", "pole"}});
