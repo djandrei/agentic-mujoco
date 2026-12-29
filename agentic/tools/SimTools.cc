@@ -89,6 +89,14 @@ ToolResult simRun(EngineSession& session, const json& a) {
   session.setRun(run);
   json reply = run->summary;
   reply["file"] = compiled->file;
+  if (run->end == engine::RunEnd::kTimeout) {
+    reply["notes"].push_back(
+        "Stopped by timeoutSeconds (" + engine::number(options.wallSeconds).dump() +
+        ") after simulating " + reply["simulatedS"].dump() + " of " +
+        engine::number(options.duration).dump() +
+        " s. Allow more real time with timeoutSeconds, at most 3600, or continue from here with "
+        "start: {last: true}; the new run's time starts at 0 again.");
+  }
   if (!signals.empty()) {
     const auto table = engine::readSignals(*run, signals, 0, run->times.back());
     json list = json::array();

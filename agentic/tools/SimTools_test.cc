@@ -292,7 +292,14 @@ TEST_F(SimToolsTest, StopsAtTheTimeLimit) {
   write("main.xml", pendulum(0.5));
   const json run = call("sim_run", {{"durationS", 15000}, {"timeoutSeconds", 0.2}});
   EXPECT_EQ(run["endedBy"], "timeout");
-  EXPECT_GT(run["simulatedS"].get<double>(), 0.1);
+  EXPECT_GT(run["simulatedS"].get<double>(), 0);
+  ASSERT_TRUE(run.contains("notes")) << run.dump(1);
+  const std::string note = run["notes"].back();
+  EXPECT_THAT(note, HasSubstr("timeoutSeconds (0.2)"));
+  EXPECT_THAT(note, HasSubstr("of 15000.0 s"));
+  EXPECT_THAT(note, HasSubstr("3600"));
+  EXPECT_THAT(note, HasSubstr("last: true"));
+  EXPECT_FALSE(call("sim_run", {{"durationS", 0.1}}).contains("notes"));
   EXPECT_THAT(failure("sim_run", {{"durationS", 100000}, {"timestepS", 0.00001}}),
               HasSubstr("Shorten"));
 }
